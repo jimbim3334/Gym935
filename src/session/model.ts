@@ -4,6 +4,7 @@ import type { ExerciseItemData, SetGroupData } from '../plan/schema.ts'
 import {
   adviseNextSet,
   comparableSets,
+  workingWeight,
   recommend,
   repRange,
   targetRir,
@@ -13,6 +14,7 @@ import {
   type PastSet,
   type Recommendation,
 } from '../progress/progression.ts'
+import { rehabMeta } from '../rehab/apply.ts'
 import { expandRows, isHoldRow, type SetRow } from './rows.ts'
 
 /** What the logging screen shows for one set row. */
@@ -77,7 +79,12 @@ export function buildItemModel(args: {
     const group = planned.sets[gi]
     const topSetWeight =
       (topLogged ? logs.get(topLogged.index)!.weight_kg : null) ?? (topIndex >= 0 && topIndex !== gi ? recFor(topIndex).weight : null)
-    const r = recommend({ group, exercise: info, history, planId: args.planId, week: args.week, deload: args.deload, topSetWeight })
+    let r = recommend({ group, exercise: info, history, planId: args.planId, week: args.week, deload: args.deload, topSetWeight })
+    // Shoulder rehab: on yellow days nothing goes up.
+    if (rehabMeta(item.planned)?.noIncrease && r.kind === 'increase') {
+      const last = history[0] ? workingWeight(comparableSets(history[0], group.type)) : null
+      r = { kind: 'hold', weight: last ?? r.weight, reps: null, reason: 'Reha: heute nicht steigern, Gewicht wie zuletzt' }
+    }
     recs.set(gi, r)
     return r
   }

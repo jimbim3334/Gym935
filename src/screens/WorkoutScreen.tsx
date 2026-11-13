@@ -14,6 +14,8 @@ import { discardSession, finishSession, loadHistory, logSet, setExtraSets, swapE
 import { IconCheck, IconChevronDown, IconMinus, IconPlus, IconSwap, IconTrend } from '../ui/icons.tsx'
 import { cx, TYPE_STYLES } from '../ui/style.ts'
 import { Button, fieldClass, Sheet } from '../ui/ui.tsx'
+import { rehabMeta } from '../rehab/apply.ts'
+import { applyRehabOnFinish, hasLadderItems } from '../rehab/strength.ts'
 import { SwapSheet } from './SwapSheet.tsx'
 
 interface Draft {
@@ -252,7 +254,9 @@ export function WorkoutScreen({ id }: { id: string }) {
           result={result}
           onSave={async (notes) => {
             restTimer.stop()
-            setResult(await finishSession(db, session.id, notes))
+            const res = await finishSession(db, session.id, notes)
+            await applyRehabOnFinish(db, session.id)
+            setResult(res)
           }}
           onDiscard={async () => {
             restTimer.stop()
@@ -332,6 +336,7 @@ function ExerciseBlock({
   const canRemove = extra > 0 && lastExtra?.row.extra && !lastExtra.log
   const swapped = item.swapped_from_exercise_id && item.swapped_from_exercise_id !== item.exercise_id
   const notes = [planned.tempo && `Tempo ${planned.tempo}`, planned.notes].filter(Boolean).join(' · ')
+  const rehab = rehabMeta(planned)
 
   return (
     <section className="mt-3">
@@ -345,6 +350,30 @@ function ExerciseBlock({
               {swapped && <span className="font-bold">Getauscht für {planned.exercise}. </span>}
               {notes}
             </p>
+          )}
+          {rehab && (rehab.badges.length > 0 || rehab.upper) && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {rehab.badges.map((b) => (
+                <span key={b} className="rounded-full bg-mobility-soft px-2.5 py-0.5 text-xs font-bold text-mobility-ink">
+                  {b}
+                </span>
+              ))}
+              {rehab.upper && (
+                <span className="text-xs font-semibold text-muted">Stopp beim Instabilitätsgefühl, nicht erst beim Schmerz.</span>
+              )}
+            </div>
+          )}
+          {rehab && rehab.cues.length > 0 && (
+            <details className="group mt-1">
+              <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-bold text-muted">
+                Cues <IconChevronDown size={14} className="transition group-open:rotate-180" />
+              </summary>
+              <ul className="mt-1 space-y-0.5 text-[13px] font-medium text-muted">
+                {rehab.cues.map((c) => (
+                  <li key={c}>· {c}</li>
+                ))}
+              </ul>
+            </details>
           )}
         </div>
         <button onClick={onSwap} aria-label="Übung tauschen" className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-surface text-muted">
@@ -588,6 +617,11 @@ function FinishSheet({
   return (
     <Sheet title="Training beenden" onClose={onClose}>
       <Stats minutes={minutes} sets={working.length} volume={volume} planned={planned} />
+      {totalDone > 0 && hasLadderItems(models.map((m) => m.planned)) && (
+        <p className="mt-3 rounded-[18px] bg-mobility-soft px-4 py-3 text-[15px] font-semibold text-mobility-ink">
+          Morgen früh im Check-in die Reaktion der Schulter eintragen, das entscheidet über die nächste Stufe.
+        </p>
+      )}
       {totalDone === 0 ? (
         <p className="mt-4 px-1 text-[15px] font-medium text-muted">Noch kein Satz geloggt. Du kannst weitertrainieren oder das Training verwerfen.</p>
       ) : (

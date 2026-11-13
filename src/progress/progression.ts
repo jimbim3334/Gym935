@@ -88,7 +88,7 @@ export function comparableSets(session: PastSession, type: SetType): PastSet[] {
 }
 
 /** Most used weight; ties go to the heavier one. */
-function workingWeight(sets: PastSet[]): number | null {
+export function workingWeight(sets: PastSet[]): number | null {
   const counts = new Map<number, number>()
   for (const s of sets) if (s.weight_kg !== null) counts.set(s.weight_kg, (counts.get(s.weight_kg) ?? 0) + 1)
   let best: number | null = null

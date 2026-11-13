@@ -130,6 +130,8 @@ export interface RehabLadder extends SyncFields {
   stufe: number
   freigeschaltet_am: string | null
   zuletzt_trainiert: string | null
+  /** Last rollback after a red day, so one red episode rolls back only once. */
+  zurueckgestuft_am?: string | null
 }
 
 export interface RehabAdjustment extends SyncFields {
@@ -149,6 +151,9 @@ export interface RehabSuggestionDecision extends SyncFields {
   exercise_id: string | null
   decision: 'uebernommen' | 'ignoriert'
   reason: string
+  item_index?: number | null
+  /** Ladder change carried by the suggestion, applied when the session is finished. */
+  ladder?: { id: string; action: string; status: LadderStatus; stufe: number } | null
 }
 
 export interface SyncQueueEntry {

@@ -8,7 +8,9 @@ import { PLAN_TYPE_LABELS } from '../plan/prompt.ts'
 import type { PlanType } from '../plan/schema.ts'
 import { IconBottle, IconImport, IconKettlebell, IconMobility, IconPlay, IconSparkle } from '../ui/icons.tsx'
 import { dayMeta, type DayData } from '../plan/days.ts'
+import { computeShoulder, linkDecisions, prepareRehabStart } from '../rehab/strength.ts'
 import { startSession, weekProgress } from '../session/session.ts'
+import { ShoulderCard } from './ShoulderCard.tsx'
 import { DayCard, ExerciseCards, WeekHeader, WeekPicker } from '../ui/PlanView.tsx'
 import { cx, formatToday, TYPE_STYLES } from '../ui/style.ts'
 import { Button, Page, ProgressRing, SectionTitle } from '../ui/ui.tsx'
@@ -41,6 +43,14 @@ export function ProgramTab({ type }: { type: PlanType }) {
     async () => (await db.sessions.filter((s) => !s.finished_at && !s.deleted_at && s.plan_type === type).toArray())[0] ?? null,
     [type],
   )
+  // Shoulder rehab suggestions for the next strength day.
+  const shoulder = useLiveQuery(async () => {
+    if (type !== 'strength' || !plan) return null
+    const day = weekProgress(plan, await db.sessions.where('plan_id').equals(plan.id).toArray()).nextDay
+    if (!day) return null
+    const ctx = await computeShoulder(db, plan, day)
+    return ctx ? { day, ctx } : null
+  }, [type, plan])
   const [selected, setSelected] = useState<{ planId: string; week: number } | null>(null)
   const [, navigate] = useLocation()
   const style = TYPE_STYLES[type]
@@ -86,7 +96,10 @@ export function ProgramTab({ type }: { type: PlanType }) {
 
   const start = async (day: DayData, week = currentWeek.week) => {
     if (running) return navigate(`/training/${running.id}`)
-    navigate(`/training/${await startSession(db, plan as Plan, week, day)}`)
+    const prep = type === 'strength' ? await prepareRehabStart(db, plan as Plan, day) : null
+    const id = await startSession(db, plan as Plan, week, day, prep ?? undefined)
+    if (prep) await linkDecisions(db, prep.ctx, id)
+    navigate(`/training/${id}`)
   }
 
   return (
@@ -171,6 +184,10 @@ export function ProgramTab({ type }: { type: PlanType }) {
           </>
         )}
       </section>
+
+      {shoulder && !running && !progress.weekComplete && shoulder.day.key === nextDay.key && (
+        <ShoulderCard ctx={shoulder.ctx} plan={plan} day={shoulder.day} />
+      )}
 
       <SectionTitle>{type === 'cardio' ? 'Einheiten' : 'Übungen'}</SectionTitle>
       <ExerciseCards plan={plan.data} day={nextDay} />

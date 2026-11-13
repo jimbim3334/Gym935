@@ -12,8 +12,19 @@ export function localDate(d = new Date()) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
-export async function startSession(db: TrainingDB, plan: Plan, week: number, day: DayData): Promise<string> {
+/**
+ * Starts a session for a plan day. `adjusted` replaces the day's exercises (rehab suggestions
+ * taken for today); `swappedFrom` marks exercises that replace a planned one.
+ */
+export async function startSession(
+  db: TrainingDB,
+  plan: Plan,
+  week: number,
+  day: DayData,
+  adjusted?: { items: unknown[]; swappedFrom: (string | null)[] },
+): Promise<string> {
   const sessionId = newId()
+  const dayItems = adjusted ? (adjusted.items as DayData['items']) : day.items
   const ts = nowIso()
   await db.transaction('rw', [db.sessions, db.session_items, db.sync_queue], async () => {
     await putRows(db, 'sessions', [
@@ -33,13 +44,14 @@ export async function startSession(db: TrainingDB, plan: Plan, week: number, day
     await putRows(
       db,
       'session_items',
-      day.items.map((item, position) => {
+      dayItems.map((item, position) => {
         const ex = item as ExerciseItemData
         return {
           id: newId(),
           session_id: sessionId,
           position,
           exercise_id: plan.type === 'cardio' ? null : (ex.exercise_id ?? null),
+          swapped_from_exercise_id: adjusted?.swappedFrom[position] ?? null,
           superset: plan.type === 'cardio' ? null : (ex.superset ?? null),
           planned: item,
           extra_sets: 0,
