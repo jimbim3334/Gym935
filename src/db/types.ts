@@ -117,10 +117,11 @@ export interface RehabPlan extends SyncFields {
   plan: RehabPlanData
 }
 
+/** Drops the `[key: string]: unknown` index signature that loose zod objects carry. */
+type KnownKeys<T> = { [K in keyof T as string extends K ? never : number extends K ? never : K]: T[K] }
+
 /** One daily check-in. `id` is the local date (YYYY-MM-DD), so there is exactly one per day. */
-export interface RehabLog extends SyncFields, Omit<RehabLogData, 'datum'> {
-  datum: string
-}
+export type RehabLog = SyncFields & KnownKeys<RehabLogData>
 
 /** Current state of one exercise on the reintroduction ladder. `id` = rehab id from the plan. */
 export interface RehabLadder extends SyncFields {

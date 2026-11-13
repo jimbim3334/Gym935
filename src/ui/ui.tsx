@@ -164,7 +164,7 @@ export function Segmented<T extends string>({
           key={o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            'min-h-10 flex-1 rounded-full px-3 text-sm font-bold transition',
+            'min-h-10 flex-1 rounded-full px-2 text-sm font-bold whitespace-nowrap transition',
             o.value === value ? 'shadow-soft bg-surface text-fg' : 'text-muted',
           )}
         >

@@ -2,6 +2,7 @@ import { Redirect, Route, Switch } from 'wouter'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { ImportScreen } from './screens/ImportScreen.tsx'
 import { BackupScreen, CatalogScreen, HistoryScreen, MoreScreen, PlansScreen, PromptScreen } from './screens/MoreScreens.tsx'
+import { MobilityTab } from './screens/mobility/MobilityTab.tsx'
 import { ProgramTab } from './screens/ProgramTab.tsx'
 import { WorkoutScreen } from './screens/WorkoutScreen.tsx'
 import { GlassNav } from './ui/GlassNav.tsx'
@@ -45,9 +46,7 @@ export default function App() {
           <Route path="/cardio">
             <ProgramTab type="cardio" />
           </Route>
-          <Route path="/mobility">
-            <ProgramTab type="rehab" />
-          </Route>
+          <Route path="/mobility/:view?">{(params) => <MobilityTab view={params.view} />}</Route>
           {/* Old German paths from the first build. */}
           <Route path="/kraft">
             <Redirect to="/strength" replace />

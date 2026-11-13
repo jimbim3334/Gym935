@@ -196,3 +196,92 @@ export async function saveLog(db: TrainingDB, data: RehabLogData, plan: RehabPla
 }
 
 export const emptyLog = (datum: string): RehabLogData => rehabLogSchema.parse({ datum })
+
+/** Strips the sync columns, leaving the check-in data. */
+export function logData(row: RehabLog | undefined, datum: string): RehabLogData {
+  if (!row) return emptyLog(datum)
+  const { id: _id, created_at: _c, updated_at: _u, deleted_at: _d, user_id: _uid, ...data } = row
+  return rehabLogSchema.parse(data)
+}
+
+/**
+ * Changes some fields of a day's check-in, reading the stored row first so that
+ * the Today screen (counter, checklist) and the check-in form never overwrite each other.
+ */
+export async function patchLog(
+  db: TrainingDB,
+  datum: string,
+  plan: RehabPlanData,
+  patch: Partial<RehabLogData> | ((current: RehabLogData) => Partial<RehabLogData>),
+) {
+  await db.transaction('rw', [db.rehab_logs, db.sync_queue], async () => {
+    const prev = await db.rehab_logs.get(datum)
+    const current = logData(prev, datum)
+    const changes = typeof patch === 'function' ? patch(current) : patch
+    await putRows(db, 'rehab_logs', [toLogRow({ ...current, ...changes, datum }, plan, prev)])
+  })
+}
+
+/** Drops empty values so the export stays short for the chat. */
+function compact(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(compact)
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(value)) {
+      const c = compact(v)
+      const empty =
+        c === null || c === undefined || c === '' || (Array.isArray(c) && c.length === 0) || (typeof c === 'object' && c !== null && !Array.isArray(c) && Object.keys(c).length === 0)
+      if (!empty) out[k] = c
+    }
+    return out
+  }
+  return value
+}
+
+/** The plan with the current ladder state written back into it (what an import expects). */
+export function planWithLadder(plan: RehabPlanData, ladder: RehabLadder[]): RehabPlanData {
+  const byId = new Map(ladder.map((l) => [l.id, l]))
+  return {
+    ...plan,
+    wiedereinfuehrung: {
+      ...plan.wiedereinfuehrung,
+      uebungen: plan.wiedereinfuehrung.uebungen.map((u) => {
+        const l = byId.get(u.id)
+        return l ? { ...u, status: l.status, stufe: l.stufe } : u
+      }),
+    },
+  }
+}
+
+/**
+ * Compact JSON for the rehab chat: current plan (incl. ladder state), check-ins of the
+ * last `days` days and the adjustment log.
+ */
+export function buildClaudeExport(
+  args: { plan: RehabPlanData; ladder: RehabLadder[]; logs: RehabLog[]; adjustments: RehabAdjustment[]; today: string },
+  days = 14,
+): string {
+  const { plan, ladder, logs, adjustments, today } = args
+  const [y, m, d] = today.split('-').map(Number)
+  const from = new Date(y, m - 1, d - (days - 1))
+  const fromIso = `${from.getFullYear()}-${String(from.getMonth() + 1).padStart(2, '0')}-${String(from.getDate()).padStart(2, '0')}`
+  const ladderState = Object.fromEntries(
+    ladder.map((l) => [l.id, compact({ status: l.status, stufe: l.stufe, freigeschaltetAm: l.freigeschaltet_am, zuletztTrainiert: l.zuletzt_trainiert })]),
+  )
+  const payload = {
+    _info: `Export aus der Gym-App vom ${today}: Reha-Plan mit aktuellem Leiterstand, Check-ins der letzten ${days} Tage, Anpassungslog. Ein geänderter Plan kann mit derselben Struktur wie "plan" wieder importiert werden.`,
+    plan: planWithLadder(plan, ladder),
+    leiterStand: ladderState,
+    logs: logs
+      .filter((l) => l.datum >= fromIso && l.datum <= today && !l.deleted_at)
+      .map((l) => {
+        const { id: _i, created_at: _c, updated_at: _u, deleted_at: _d, user_id: _uid, ...rest } = l
+        return compact(rest)
+      }),
+    anpassungslog: adjustments
+      .filter((a) => !a.deleted_at)
+      .map((a) => ({ datum: a.datum, text: a.text, quelle: a.quelle }))
+      .sort((a, b) => (a.datum < b.datum ? -1 : 1)),
+  }
+  return JSON.stringify(payload)
+}
