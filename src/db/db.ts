@@ -4,6 +4,11 @@ import type {
   ExerciseAlias,
   MetaEntry,
   Plan,
+  RehabAdjustment,
+  RehabLadder,
+  RehabLog,
+  RehabPlan,
+  RehabSuggestionDecision,
   Session,
   SessionItem,
   SetLog,
@@ -19,6 +24,11 @@ export class TrainingDB extends Dexie {
   set_logs!: EntityTable<SetLog, 'id'>
   sync_queue!: EntityTable<SyncQueueEntry, 'seq'>
   meta!: EntityTable<MetaEntry, 'key'>
+  rehab_plans!: EntityTable<RehabPlan, 'id'>
+  rehab_logs!: EntityTable<RehabLog, 'id'>
+  rehab_ladder!: EntityTable<RehabLadder, 'id'>
+  rehab_adjustments!: EntityTable<RehabAdjustment, 'id'>
+  rehab_suggestion_decisions!: EntityTable<RehabSuggestionDecision, 'id'>
 
   constructor(name = 'training') {
     super(name)
@@ -32,6 +42,14 @@ export class TrainingDB extends Dexie {
       set_logs: 'id, session_id, session_item_id, exercise_id, completed_at, updated_at',
       sync_queue: '++seq, table, row_id',
       meta: 'key',
+    })
+    // Shoulder rehab (Mobility tab).
+    this.version(2).stores({
+      rehab_plans: 'id, version, updated_at',
+      rehab_logs: 'id, datum, updated_at',
+      rehab_ladder: 'id, updated_at',
+      rehab_adjustments: 'id, datum, updated_at',
+      rehab_suggestion_decisions: 'id, datum, session_id, updated_at',
     })
   }
 }

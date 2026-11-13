@@ -1,0 +1,198 @@
+import type { TrainingDB } from '../db/db.ts'
+import { alive, newId, nowIso, putRows } from '../db/mutate.ts'
+import type { RehabAdjustment, RehabLadder, RehabLog, RehabPlan } from '../db/types.ts'
+import { cleanJsonText, type PlanMessage } from '../plan/validate.ts'
+import { computeAmpel } from './ampel.ts'
+import {
+  rehabBundleSchema,
+  rehabLogSchema,
+  rehabPlanSchema,
+  type RehabBundle,
+  type RehabLogData,
+  type RehabPlanData,
+} from './schema.ts'
+
+/** JSON with sorted keys, for "is this the same plan?" checks. */
+export function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
+/** FNV-1a, enough to build stable ids for adjustment log entries. */
+function hash(text: string): string {
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return (h >>> 0).toString(36)
+}
+
+export const adjustmentId = (datum: string, text: string) => `adj:${datum}:${hash(text.trim())}`
+
+const where = (path: PropertyKey[]) => (path.length ? path.map((p) => (typeof p === 'number' ? `[${p + 1}]` : String(p))).join(' › ') : 'JSON')
+
+export type RehabParseResult =
+  | { ok: true; kind: 'bundle'; bundle: RehabBundle }
+  | { ok: true; kind: 'plan'; plan: RehabPlanData }
+  | { ok: false; errors: PlanMessage[] }
+
+/**
+ * Accepts either a full bundle ({ plan, logs, anpassungslog }, like the seed or an export)
+ * or just a plan (what the rehab chat sends back after an evaluation).
+ */
+export function parseRehabJson(input: string): RehabParseResult {
+  let raw: unknown
+  try {
+    raw = JSON.parse(cleanJsonText(input))
+  } catch (err) {
+    return { ok: false, errors: [{ where: 'JSON', message: `Ungültiges JSON: ${err instanceof Error ? err.message : err}` }] }
+  }
+  const isBundle = !!raw && typeof raw === 'object' && 'plan' in raw
+  const res = (isBundle ? rehabBundleSchema : rehabPlanSchema).safeParse(raw)
+  if (!res.success) {
+    return { ok: false, errors: res.error.issues.map((i) => ({ where: where(i.path), message: i.message })) }
+  }
+  return isBundle
+    ? { ok: true, kind: 'bundle', bundle: res.data as RehabBundle }
+    : { ok: true, kind: 'plan', plan: res.data as RehabPlanData }
+}
+
+export async function getActiveRehabPlan(db: TrainingDB): Promise<RehabPlan | null> {
+  const rows = alive(await db.rehab_plans.toArray()).filter((p) => p.is_active)
+  return rows.sort((a, b) => b.version - a.version)[0] ?? null
+}
+
+/** Ladder rows straight from the plan; existing dates are kept. */
+function ladderFromPlan(plan: RehabPlanData, existing: Map<string, RehabLadder>): RehabLadder[] {
+  return plan.wiedereinfuehrung.uebungen.map((u) => {
+    const prev = existing.get(u.id)
+    return {
+      id: u.id,
+      status: u.status,
+      stufe: u.stufe,
+      freigeschaltet_am: prev?.freigeschaltet_am ?? null,
+      zuletzt_trainiert: prev?.zuletzt_trainiert ?? null,
+      created_at: prev?.created_at ?? nowIso(),
+      updated_at: nowIso(),
+      deleted_at: null,
+    }
+  })
+}
+
+export interface PlanImportResult {
+  plan: RehabPlan
+  /** false when the same plan was already stored (nothing changed). */
+  created: boolean
+}
+
+/**
+ * Stores a plan as a new active version. Identical plans are not stored twice.
+ * The imported plan's ladder status/stage overwrites the current ladder state on purpose:
+ * exports carry the current state, so an imported plan is the intended state.
+ */
+export async function importRehabPlan(
+  db: TrainingDB,
+  plan: RehabPlanData,
+  opts: { source: RehabPlan['source']; note?: string },
+): Promise<PlanImportResult> {
+  return db.transaction('rw', [db.rehab_plans, db.rehab_ladder, db.rehab_adjustments, db.sync_queue], async () => {
+    const all = alive(await db.rehab_plans.toArray())
+    const key = stableStringify(plan)
+    const same = all.find((p) => stableStringify(p.plan) === key)
+    if (same) {
+      if (!same.is_active) {
+        await putRows(db, 'rehab_plans', [
+          ...all.filter((p) => p.is_active).map((p) => ({ ...p, is_active: false })),
+          { ...same, is_active: true },
+        ])
+      }
+      return { plan: same, created: false }
+    }
+
+    const ts = nowIso()
+    const row: RehabPlan = {
+      id: newId(),
+      version: all.reduce((v, p) => Math.max(v, p.version), 0) + 1,
+      is_active: true,
+      imported_at: ts,
+      source: opts.source,
+      plan,
+      created_at: ts,
+      updated_at: ts,
+      deleted_at: null,
+    }
+    await putRows(db, 'rehab_plans', [...all.filter((p) => p.is_active).map((p) => ({ ...p, is_active: false })), row])
+
+    const existing = new Map(alive(await db.rehab_ladder.toArray()).map((l) => [l.id, l]))
+    await putRows(db, 'rehab_ladder', ladderFromPlan(plan, existing))
+
+    if (opts.note) {
+      const datum = ts.slice(0, 10)
+      await putRows(db, 'rehab_adjustments', [{ id: adjustmentId(datum, opts.note), datum, text: opts.note, quelle: 'import' }])
+    }
+    return { plan: row, created: true }
+  })
+}
+
+/** Normalizes a log and (re)computes its traffic light with the given plan. */
+export function toLogRow(data: RehabLogData, plan: RehabPlanData, prev?: RehabLog): Omit<RehabLog, 'created_at' | 'updated_at' | 'deleted_at'> & { created_at?: string } {
+  const parsed = rehabLogSchema.parse(data)
+  const { ampel, gruende } = computeAmpel(parsed, plan)
+  return { ...parsed, id: parsed.datum, created_at: prev?.created_at, ampel, ampelGruende: gruende }
+}
+
+export interface BundleImportResult {
+  planCreated: boolean
+  planVersion: number
+  logsAdded: number
+  logsSkipped: number
+  adjustmentsAdded: number
+}
+
+/**
+ * Imports seed or export bundles. Idempotent: logs are keyed by date and never overwrite
+ * a day that already exists locally, adjustment entries by date + text.
+ */
+export async function importRehabBundle(db: TrainingDB, bundle: RehabBundle, source: RehabPlan['source'] = 'seed'): Promise<BundleImportResult> {
+  const { plan, created } = await importRehabPlan(db, bundle.plan, { source })
+
+  const existingLogs = new Set(await db.rehab_logs.toCollection().primaryKeys())
+  const newLogs = bundle.logs.filter((l) => !existingLogs.has(l.datum))
+  await putRows(db, 'rehab_logs', newLogs.map((l) => toLogRow(l, bundle.plan)))
+
+  const existingAdj = new Set(await db.rehab_adjustments.toCollection().primaryKeys())
+  const adjustments: Omit<RehabAdjustment, 'created_at' | 'updated_at' | 'deleted_at'>[] = []
+  for (const a of bundle.anpassungslog) {
+    const id = adjustmentId(a.datum, a.text)
+    if (existingAdj.has(id) || adjustments.some((x) => x.id === id)) continue
+    adjustments.push({ id, datum: a.datum, text: a.text, quelle: a.quelle ?? 'import' })
+  }
+  await putRows(db, 'rehab_adjustments', adjustments)
+
+  return {
+    planCreated: created,
+    planVersion: plan.version,
+    logsAdded: newLogs.length,
+    logsSkipped: bundle.logs.length - newLogs.length,
+    adjustmentsAdded: adjustments.length,
+  }
+}
+
+export async function addAdjustment(db: TrainingDB, text: string, quelle: RehabAdjustment['quelle'], datum = nowIso().slice(0, 10)) {
+  await putRows(db, 'rehab_adjustments', [{ id: adjustmentId(datum, text), datum, text, quelle }])
+}
+
+/** Saves (creates or replaces) the check-in of one day. */
+export async function saveLog(db: TrainingDB, data: RehabLogData, plan: RehabPlanData) {
+  const prev = await db.rehab_logs.get(data.datum)
+  await putRows(db, 'rehab_logs', [toLogRow(data, plan, prev)])
+}
+
+export const emptyLog = (datum: string): RehabLogData => rehabLogSchema.parse({ datum })

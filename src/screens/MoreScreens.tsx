@@ -231,6 +231,11 @@ const TABLE_LABELS: Record<SyncTable, string> = {
   sessions: 'Trainings',
   session_items: 'Trainings-Übungen',
   set_logs: 'Sätze',
+  rehab_plans: 'Reha-Pläne',
+  rehab_logs: 'Reha-Check-ins',
+  rehab_ladder: 'Wiedereinführungsleiter',
+  rehab_adjustments: 'Reha-Anpassungslog',
+  rehab_suggestion_decisions: 'Reha-Vorschläge',
 }
 
 export function BackupScreen() {

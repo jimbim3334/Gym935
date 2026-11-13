@@ -1,6 +1,7 @@
 import type { Equipment, Mechanic, Muscle } from '../catalog/muscles.ts'
 import type { ExerciseKind } from '../catalog/seed.ts'
 import type { PlanData, PlanType } from '../plan/schema.ts'
+import type { LadderStatus, RehabLogData, RehabPlanData } from '../rehab/schema.ts'
 
 /** Columns every synced table carries. Timestamps are ISO-8601 UTC strings. */
 export interface SyncFields {
@@ -107,6 +108,48 @@ export interface SetLog extends SyncFields {
   completed_at: string | null
 }
 
+/** Shoulder rehab plan (Mobility tab). Every import is a new row; old versions stay as history. */
+export interface RehabPlan extends SyncFields {
+  version: number
+  is_active: boolean
+  imported_at: string
+  source: 'seed' | 'import'
+  plan: RehabPlanData
+}
+
+/** One daily check-in. `id` is the local date (YYYY-MM-DD), so there is exactly one per day. */
+export interface RehabLog extends SyncFields, Omit<RehabLogData, 'datum'> {
+  datum: string
+}
+
+/** Current state of one exercise on the reintroduction ladder. `id` = rehab id from the plan. */
+export interface RehabLadder extends SyncFields {
+  status: LadderStatus
+  /** Index into plan.wiedereinfuehrung.dosierungsLeiter. */
+  stufe: number
+  freigeschaltet_am: string | null
+  zuletzt_trainiert: string | null
+}
+
+export interface RehabAdjustment extends SyncFields {
+  datum: string
+  text: string
+  quelle: 'manuell' | 'regel' | 'import'
+}
+
+/** Which rule-engine suggestions were taken or ignored for a strength session. */
+export interface RehabSuggestionDecision extends SyncFields {
+  datum: string
+  session_id: string | null
+  plan_id: string | null
+  day_key: string | null
+  suggestion_id: string
+  suggestion_type: string
+  exercise_id: string | null
+  decision: 'uebernommen' | 'ignoriert'
+  reason: string
+}
+
 export interface SyncQueueEntry {
   seq?: number
   table: SyncTable
@@ -119,9 +162,32 @@ export interface MetaEntry {
   value: unknown
 }
 
-export type SyncTable = 'exercises' | 'exercise_aliases' | 'plans' | 'sessions' | 'session_items' | 'set_logs'
+export type SyncTable =
+  | 'exercises'
+  | 'exercise_aliases'
+  | 'plans'
+  | 'sessions'
+  | 'session_items'
+  | 'set_logs'
+  | 'rehab_plans'
+  | 'rehab_logs'
+  | 'rehab_ladder'
+  | 'rehab_adjustments'
+  | 'rehab_suggestion_decisions'
 
-export const SYNC_TABLES: SyncTable[] = ['exercises', 'exercise_aliases', 'plans', 'sessions', 'session_items', 'set_logs']
+export const SYNC_TABLES: SyncTable[] = [
+  'exercises',
+  'exercise_aliases',
+  'plans',
+  'sessions',
+  'session_items',
+  'set_logs',
+  'rehab_plans',
+  'rehab_logs',
+  'rehab_ladder',
+  'rehab_adjustments',
+  'rehab_suggestion_decisions',
+]
 
 export interface RowByTable {
   exercises: Exercise
@@ -130,4 +196,9 @@ export interface RowByTable {
   sessions: Session
   session_items: SessionItem
   set_logs: SetLog
+  rehab_plans: RehabPlan
+  rehab_logs: RehabLog
+  rehab_ladder: RehabLadder
+  rehab_adjustments: RehabAdjustment
+  rehab_suggestion_decisions: RehabSuggestionDecision
 }

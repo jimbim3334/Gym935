@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "aktualisiert": "2026-11-01",
+  "start": "2026-10-26",
+  "phase": { "nr": 2, "name": "Testphase", "ziel": "Beispielziel", "programmStart": "2026-11-16" },
+  "hinweis": "Beispielhinweis",
+  "ampel": {
+    "gruenMaxSchmerz": 2,
+    "gelbMaxSchmerz": 4,
+    "kriterien": { "gruen": "0–2", "gelb": "3–4", "rot": "ab 5" },
+    "konsequenz": { "gruen": "weiter", "gelb": "halten", "rot": "zurück" }
+  },
+  "miniRoutine": {
+    "dauer": "1–2 Min",
+    "zielProTag": 3,
+    "bws": { "name": "Übung A", "dosierung": "1 × 10", "cues": ["Cue 1", "Cue 2"] },
+    "aktivWechsel": [{ "name": "Übung B", "dosierung": "1 × 10" }, { "name": "Übung C", "dosierung": "2 × 30 s" }]
+  },
+  "stabiBlock": {
+    "dauer": "8–10 Min",
+    "proWoche": 3,
+    "uebungen": [
+      { "id": "ar-statisch", "name": "Stabi 1", "saetze": 3, "wdh": null, "halten": "30 s", "intensitaet": "leicht", "cue": "" },
+      { "id": "lower-trap", "name": "Stabi 2", "saetze": 2, "wdh": "10–12", "halten": null, "intensitaet": "", "cue": "Cue" },
+      { "id": "preacher", "name": "Stabi 3", "saetze": 1, "wdh": "10–12", "halten": null, "intensitaet": "leicht", "cue": "" }
+    ]
+  },
+  "hinweiseNachTagestyp": { "dreh": "Hinweis Dreh", "vortag": "Hinweis Vortag", "motorrad": "Hinweis Motorrad" },
+  "wiedereinfuehrung": {
+    "dosierungsLeiter": ["2 × RIR 4", "2 × RIR 3", "3 × RIR 3", "3 × RIR 2"],
+    "minRirOberkoerper": 2,
+    "uebungen": [
+      { "id": "ez-curls", "name": "EZ-Curls", "geplantZyklus": 2, "status": "gesperrt", "stufe": 0, "cues": ["Cue EZ"] },
+      { "id": "pushdowns", "name": "Pushdowns", "geplantZyklus": 3, "status": "gesperrt", "stufe": 0, "cues": [] },
+      { "id": "seitheben-kh", "name": "Seitheben", "geplantZyklus": 4, "status": "gesperrt", "stufe": 0, "cues": [] }
+    ],
+    "spaeter": ["Bankdrücken"]
+  },
+  "pausiert": [
+    { "name": "Hammer Curls", "alternative": "Preacher Curls" },
+    { "name": "Bankdrücken", "alternative": null }
+  ],
+  "technikRegeln": ["Regel 1"],
+  "phasenwechsel": { "naechste": "Phase 3", "kriterien": ["Kriterium 1"], "abbruch": "Abbruch" },
+  "warnzeichen": [
+    { "id": "luxation", "text": "Luxation" },
+    { "id": "nacht", "text": "Starke Nachtschmerzen" }
+  ]
+}
