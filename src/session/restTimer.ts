@@ -1,9 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { scheduleBeeps, unlockAudio } from './sound.ts'
 
 /**
  * Rest timer based on timestamps, so it stays correct when the phone sleeps or the app reloads.
- * State lives in localStorage (this device only, never synced). The end sound is scheduled in
- * Web Audio ahead of time; iOS mutes it while the phone is locked, which was accepted.
+ * State lives in localStorage (this device only, never synced). The end beep comes from sound.ts.
  */
 
 export interface RestState {
@@ -33,7 +33,7 @@ function write(next: RestState | null) {
   } catch {
     // Private mode: the timer still works for this page view.
   }
-  scheduleSound()
+  scheduleBeeps('rest', next ? [next.endsAt] : [])
   for (const l of listeners) l()
 }
 
@@ -74,60 +74,6 @@ export function useNow(active: boolean, ms = 250) {
     return () => clearInterval(id)
   }, [active, ms])
   return now
-}
-
-/* ---- Sound ---- */
-
-let ctx: AudioContext | null = null
-let scheduled: OscillatorNode[] = []
-
-/** Audio may only start from a user gesture on iOS; every set check is one, so we unlock there. */
-function unlockAudio() {
-  try {
-    ctx ??= new AudioContext()
-    if (ctx.state === 'suspended') void ctx.resume()
-  } catch {
-    ctx = null
-  }
-}
-
-function scheduleSound() {
-  for (const osc of scheduled) {
-    try {
-      osc.stop()
-    } catch {
-      // Already stopped.
-    }
-  }
-  scheduled = []
-  if (!ctx || !state) return
-  const delay = (state.endsAt - Date.now()) / 1000
-  if (delay <= 0) return
-  const start = ctx.currentTime + delay
-  // Three short rising beeps.
-  ;[0, 0.22, 0.44].forEach((offset, i) => {
-    const osc = ctx!.createOscillator()
-    const gain = ctx!.createGain()
-    osc.type = 'sine'
-    osc.frequency.value = 880 + i * 220
-    const t = start + offset
-    gain.gain.setValueAtTime(0.0001, t)
-    gain.gain.exponentialRampToValueAtTime(0.35, t + 0.02)
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
-    osc.connect(gain).connect(ctx!.destination)
-    osc.start(t)
-    osc.stop(t + 0.2)
-    scheduled.push(osc)
-  })
-}
-
-// When the app comes back to the foreground the audio clock may have been paused; re-schedule.
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && ctx) {
-      void ctx.resume().then(scheduleSound)
-    }
-  })
 }
 
 export function formatClock(ms: number) {

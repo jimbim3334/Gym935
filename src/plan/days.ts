@@ -22,7 +22,7 @@ export function daySetCount(plan: PlanData, day: DayData) {
 export function dayMeta(plan: PlanData, day: DayData) {
   if (plan.type === 'cardio') {
     const minutes = (day.items as CardioItemData[]).reduce((n, c) => n + (c.duration_min ?? 0) + (c.warmup_min ?? 0) + (c.cooldown_min ?? 0), 0)
-    return `${day.items.length} ${day.items.length === 1 ? 'Einheit' : 'Einheiten'}${minutes ? ` · ca. ${minutes} min` : ''}`
+    return `${day.items.length} ${day.items.length === 1 ? 'Einheit' : 'Einheiten'}${minutes ? ` · ca. ${Math.max(1, Math.round(minutes))} min` : ''}`
   }
   return `${day.items.length} Übungen · ${daySetCount(plan, day)} Sätze`
 }

@@ -16,6 +16,7 @@ import { cx, TYPE_STYLES } from '../ui/style.ts'
 import { Button, fieldClass, Sheet } from '../ui/ui.tsx'
 import { rehabMeta } from '../rehab/apply.ts'
 import { applyRehabOnFinish, hasLadderItems } from '../rehab/strength.ts'
+import { CardioScreen } from './CardioScreen.tsx'
 import { SwapSheet } from './SwapSheet.tsx'
 
 interface Draft {
@@ -55,6 +56,8 @@ export function WorkoutScreen({ id }: { id: string }) {
   const [page, setPage] = useState<number | null>(null)
   const [finishing, setFinishing] = useState(false)
   const [result, setResult] = useState<FinishResult | null>(null)
+  // Set before saving, so the live query seeing `finished_at` does not redirect before the summary shows.
+  const [saving, setSaving] = useState(false)
   const [swapFor, setSwapFor] = useState<ItemModel | null>(null)
   const rest = useRestTimer()
   const now = useNow(true, 1000)
@@ -78,10 +81,11 @@ export function WorkoutScreen({ id }: { id: string }) {
   }, [data, history])
 
   if (data === null) return <Redirect to="/strength" replace />
+  if (data?.session.plan_type === 'cardio') return <CardioScreen id={id} />
   if (!data || !models) return null
   const { session } = data
   const style = TYPE_STYLES[session.plan_type]
-  if (session.finished_at && !result) return <Redirect to={style.path} replace />
+  if (session.finished_at && !result && !saving) return <Redirect to={style.path} replace />
 
   const pages = pagesOf(models)
   const order = pages.map(pageOrder)
@@ -254,6 +258,7 @@ export function WorkoutScreen({ id }: { id: string }) {
           result={result}
           onSave={async (notes) => {
             restTimer.stop()
+            setSaving(true)
             const res = await finishSession(db, session.id, notes)
             await applyRehabOnFinish(db, session.id)
             setResult(res)

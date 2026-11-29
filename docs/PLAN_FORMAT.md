@@ -144,7 +144,13 @@ keine Historie, zeigt die App nur die Vorgabe an.
 - `intensity`: beliebige Kombination aus `hr_zone` (1–5), `hr_min`/`hr_max` (bpm), `rpe`, `pace_per_km`
   (`"5:30"` oder `"5:30-6:00"`), `watts` und `description`
 - Intervallblöcke: `work` und optional `recover`, jeweils mit `duration_sec` oder `distance_m`. Jede
-  Wiederholung lässt sich in der App einzeln abhaken
+  Wiederholung lässt sich in der App einzeln abhaken. Nach der letzten Wiederholung eines Blocks folgt keine Erholung
+- Ohne `intervals` wird `duration_min` / `distance_km` zum Hauptteil der Einheit. Mit `intervals` beschreiben
+  sie die ganze Einheit und dienen nur als Zielwert für das Ergebnis
+- Beim Loggen werden Aufwärmen, Hauptteil, jede Wiederholung und Cool-down zu abhakbaren Abschnitten. Der Timer
+  läuft sie der Reihe nach ab (inkl. Erholung) und hakt fertige Abschnitte selbst ab. Abschnitte ohne Dauer
+  (z. B. nur `distance_km`) laufen offen, bis du „Weiter“ tippst. Dauer, Distanz, Ø Puls und RPE trägst du am
+  Ende als Ergebnis ein
 
 ## Reha / Mobility (`rehab`)
 

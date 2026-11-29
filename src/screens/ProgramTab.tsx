@@ -27,8 +27,8 @@ const TYPE_ICON: Record<PlanType, (p: { size?: number; className?: string }) => 
   rehab: IconMobility,
 }
 
-/** Logging exists for strength so far; cardio and mobility follow in phase 3. */
-const CAN_LOG: Record<PlanType, boolean> = { strength: true, cardio: false, rehab: false }
+/** Strength and cardio log here; rehab plans have their own Mobility tab. */
+const CAN_LOG: Record<PlanType, boolean> = { strength: true, cardio: true, rehab: false }
 
 export function ProgramTab({ type }: { type: PlanType }) {
   const plan = useLiveQuery(
@@ -136,7 +136,7 @@ export function ProgramTab({ type }: { type: PlanType }) {
             </p>
             <Link href={`/training/${running.id}`}>
               <Button variant="plain" size="lg" className={cx('relative mt-5 w-full', style.heroButton)}>
-                <IconPlay /> Training fortsetzen
+                <IconPlay /> {type === 'cardio' ? 'Einheit fortsetzen' : 'Training fortsetzen'}
               </Button>
             </Link>
           </>
@@ -178,9 +178,8 @@ export function ProgramTab({ type }: { type: PlanType }) {
               onClick={() => start(nextDay)}
               className={cx('relative mt-5 w-full disabled:opacity-60', style.heroButton)}
             >
-              <IconPlay /> Training starten
+              <IconPlay /> {type === 'cardio' ? 'Einheit starten' : 'Training starten'}
             </Button>
-            {!canLog && <p className={cx('relative mt-2 text-center text-xs font-bold', style.heroMuted)}>Loggen kommt in Phase 3</p>}
           </>
         )}
       </section>

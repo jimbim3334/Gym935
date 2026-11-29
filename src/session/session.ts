@@ -1,8 +1,9 @@
 import type { TrainingDB } from '../db/db.ts'
 import { alive, newId, nowIso, putRows, softDelete } from '../db/mutate.ts'
 import type { Plan, Session, SessionItem, SetLog } from '../db/types.ts'
+import { finalResult, sameUnit, type CardioResult, type CardioRow } from './cardio.ts'
 import type { DayData } from '../plan/days.ts'
-import type { ExerciseItemData, SetGroupData } from '../plan/schema.ts'
+import type { CardioItemData, ExerciseItemData, SetGroupData } from '../plan/schema.ts'
 import type { PastSession } from '../progress/progression.ts'
 import type { SetRow } from './rows.ts'
 
@@ -134,10 +135,17 @@ export interface FinishResult {
   planComplete: boolean
 }
 
-export async function finishSession(db: TrainingDB, sessionId: string, notes?: string): Promise<FinishResult> {
+export async function finishSession(
+  db: TrainingDB,
+  sessionId: string,
+  notes?: string,
+  opts: { date?: string } = {},
+): Promise<FinishResult> {
   const session = await db.sessions.get(sessionId)
   if (!session) throw new Error('Training nicht gefunden')
-  await putRows(db, 'sessions', [{ ...session, finished_at: nowIso(), notes: notes?.trim() || undefined }])
+  await putRows(db, 'sessions', [
+    { ...session, date: opts.date ?? session.date, finished_at: nowIso(), notes: notes?.trim() || undefined },
+  ])
 
   const plan = session.plan_id ? await db.plans.get(session.plan_id) : undefined
   if (!plan || plan.deleted_at || session.week !== plan.current_week) return { advancedTo: null, planComplete: false }
@@ -213,4 +221,78 @@ export async function loadHistory(
     result.set(exerciseId, list)
   }
   return result
+}
+
+/* ---- Cardio ---- */
+
+/** Checks off a cardio row (warm-up, main part, interval, cool-down). */
+export async function logCardioRow(
+  db: TrainingDB,
+  args: { item: SessionItem; row: CardioRow; seconds?: number | null; existing?: SetLog | null },
+): Promise<string> {
+  const { item, row, existing } = args
+  const { index: _index, ...target } = row
+  const id = existing?.id ?? newId()
+  await putRows(db, 'set_logs', [
+    {
+      ...(existing ?? {}),
+      id,
+      session_id: item.session_id,
+      session_item_id: item.id,
+      exercise_id: null,
+      set_index: row.index,
+      set_type: row.kind === 'warmup' ? 'warmup' : 'working',
+      duration_sec: args.seconds ?? row.seconds,
+      distance_km: row.meters !== null ? row.meters / 1000 : null,
+      target,
+      completed_at: existing?.completed_at ?? nowIso(),
+    },
+  ])
+  return id
+}
+
+export const saveCardioResult = (db: TrainingDB, item: SessionItem, result: CardioResult) =>
+  putRows(db, 'session_items', [{ ...item, result }])
+
+/** Fills each unit's result from the checked rows where nothing was typed, then finishes the session. */
+export async function finishCardioSession(db: TrainingDB, sessionId: string, notes?: string, opts: { date?: string } = {}) {
+  const [items, logs] = await Promise.all([
+    db.session_items.where('session_id').equals(sessionId).toArray(),
+    db.set_logs.where('session_id').equals(sessionId).toArray(),
+  ])
+  const liveLogs = alive(logs)
+  await putRows(
+    db,
+    'session_items',
+    alive(items).map((i) => ({
+      ...i,
+      result: finalResult(
+        i.planned as CardioItemData,
+        liveLogs.filter((l) => l.session_item_id === i.id),
+        i.result,
+      ),
+    })),
+  )
+  return finishSession(db, sessionId, notes, opts)
+}
+
+export interface PastCardio {
+  date: string
+  result: CardioResult
+  done: number
+}
+
+/** The newest finished earlier session with the same unit (modality, name, intervals or not). */
+export async function lastCardio(db: TrainingDB, planned: CardioItemData, excludeSessionId: string): Promise<PastCardio | null> {
+  const sessions = alive(await db.sessions.filter((s) => s.plan_type === 'cardio' && !!s.finished_at).toArray())
+    .filter((s) => s.id !== excludeSessionId)
+    .sort((a, b) => (b.date === a.date ? b.started_at.localeCompare(a.started_at) : b.date.localeCompare(a.date)))
+  for (const s of sessions) {
+    const items = alive(await db.session_items.where('session_id').equals(s.id).toArray())
+    const match = items.find((i) => i.result && sameUnit(i.planned as CardioItemData, planned))
+    if (!match) continue
+    const done = alive(await db.set_logs.where('session_item_id').equals(match.id).toArray()).length
+    return { date: s.date, result: match.result!, done }
+  }
+  return null
 }

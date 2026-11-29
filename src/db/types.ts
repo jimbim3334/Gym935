@@ -1,3 +1,4 @@
+import type { CardioResult } from '../session/cardio.ts'
 import type { Equipment, Mechanic, Muscle } from '../catalog/muscles.ts'
 import type { ExerciseKind } from '../catalog/seed.ts'
 import type { PlanData, PlanType } from '../plan/schema.ts'
@@ -83,6 +84,8 @@ export interface SessionItem extends SyncFields {
   /** Sets added during the workout on top of the plan. */
   extra_sets?: number
   notes?: string
+  /** Cardio: what actually happened (duration, distance, average HR, RPE). */
+  result?: CardioResult | null
 }
 
 export type SetType = 'warmup' | 'working' | 'top' | 'backoff'
