@@ -1,7 +1,10 @@
 import { Redirect, Route, Switch } from 'wouter'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { ImportScreen } from './screens/ImportScreen.tsx'
-import { BackupScreen, CatalogScreen, HistoryScreen, MoreScreen, PlansScreen, PromptScreen } from './screens/MoreScreens.tsx'
+import { BackupScreen, CatalogScreen, MoreScreen, PlansScreen, PromptScreen } from './screens/MoreScreens.tsx'
+import { ExerciseDetail } from './screens/history/ExerciseDetail.tsx'
+import { HistoryScreen } from './screens/history/HistoryScreen.tsx'
+import { SessionDetail } from './screens/history/SessionDetail.tsx'
 import { MobilityTab } from './screens/mobility/MobilityTab.tsx'
 import { ProgramTab } from './screens/ProgramTab.tsx'
 import { WorkoutScreen } from './screens/WorkoutScreen.tsx'
@@ -55,7 +58,9 @@ export default function App() {
             <Redirect to="/mobility" replace />
           </Route>
           <Route path="/training/:id">{(params) => <WorkoutScreen key={params.id} id={params.id} />}</Route>
-          <Route path="/verlauf" component={HistoryScreen} />
+          <Route path="/verlauf/einheit/:id">{(params) => <SessionDetail key={params.id} id={params.id} />}</Route>
+          <Route path="/verlauf/uebung/:id">{(params) => <ExerciseDetail key={params.id} id={params.id} />}</Route>
+          <Route path="/verlauf/:view?">{(params) => <HistoryScreen view={params.view} />}</Route>
           <Route path="/mehr" component={MoreScreen} />
           <Route path="/mehr/import" component={ImportScreen} />
           <Route path="/mehr/prompt" component={PromptScreen} />

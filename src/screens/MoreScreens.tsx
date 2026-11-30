@@ -321,14 +321,3 @@ export function BackupScreen() {
     </Page>
   )
 }
-
-export function HistoryScreen() {
-  return (
-    <Page title="Verlauf">
-      <Notice tone="info" title="Kommt in Phase 4">
-        Hier erscheinen später deine Trainings: Kalender mit Heatmap, Volumen-Chart pro Training und pro Muskelgruppe,
-        Übungsverlauf und Rekorde.
-      </Notice>
-    </Page>
-  )
-}

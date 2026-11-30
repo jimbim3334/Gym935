@@ -60,3 +60,9 @@ export const formatDate = (iso: string) =>
 
 export const formatToday = () =>
   new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })
+
+/** "23. Nov." for a local date YYYY-MM-DD. */
+export const shortDate = (date: string) => {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' })
+}
