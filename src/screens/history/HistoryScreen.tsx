@@ -28,6 +28,7 @@ import { IconBack, IconChevron } from '../../ui/icons.tsx'
 import { cx, shortDate, TYPE_STYLES } from '../../ui/style.ts'
 import { Badge, Button, Card, Notice, Page, Pill, SectionTitle, Segmented, Sheet } from '../../ui/ui.tsx'
 import { formatKg, longDate, RANGES, rangeDays, TYPE_COLOR, useHistoryData, type HistoryData, type RangeKey } from './data.ts'
+import { CharacterCard } from './Character.tsx'
 import { EntryRow, StatTile } from './parts.tsx'
 
 type View = 'uebersicht' | 'strength' | 'cardio'
@@ -49,18 +50,30 @@ export function HistoryScreen({ view }: { view?: string }) {
       <div className="mb-4">
         <Segmented value={current} options={VIEWS} onChange={(v) => navigate(v === 'uebersicht' ? '/verlauf' : `/verlauf/${v}`)} />
       </div>
-      {data === undefined ? null : data.entries.length === 0 && data.mobilityDates.length === 0 ? (
-        <Notice tone="info" title="Noch keine Einheiten">
-          Sobald du ein Training oder eine Cardio-Einheit abschließt, erscheint sie hier mit Kalender, Volumen und Rekorden.
-        </Notice>
+      {data === undefined ? null : current === 'uebersicht' ? (
+        <>
+          <CharacterCard entries={data.entries} today={today} />
+          <div className="mt-6">
+            {data.entries.length === 0 && data.mobilityDates.length === 0 ? <EmptyNotice /> : <Overview data={data} today={today} />}
+          </div>
+        </>
+      ) : data.entries.length === 0 && data.mobilityDates.length === 0 ? (
+        <EmptyNotice />
       ) : (
         <>
-          {current === 'uebersicht' && <Overview data={data} today={today} />}
           {current === 'strength' && <StrengthView data={data} today={today} />}
           {current === 'cardio' && <CardioView data={data} today={today} />}
         </>
       )}
     </Page>
+  )
+}
+
+function EmptyNotice() {
+  return (
+    <Notice tone="info" title="Noch keine Einheiten">
+      Sobald du ein Training oder eine Cardio-Einheit abschließt, erscheint sie hier mit Kalender, Volumen und Rekorden.
+    </Notice>
   )
 }
 

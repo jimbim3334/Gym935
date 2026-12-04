@@ -159,6 +159,17 @@ export interface RehabSuggestionDecision extends SyncFields {
   ladder?: { id: string; action: string; status: LadderStatus; stufe: number } | null
 }
 
+/** One meditation, from the timer or added afterwards (Mental tab). */
+export interface Meditation extends SyncFields {
+  /** Local calendar date, YYYY-MM-DD. */
+  date: string
+  minutes: number
+  /** Timer start; null when added afterwards. */
+  started_at: string | null
+  source: 'timer' | 'manual'
+  note?: string
+}
+
 export interface SyncQueueEntry {
   seq?: number
   table: SyncTable
@@ -183,6 +194,7 @@ export type SyncTable =
   | 'rehab_ladder'
   | 'rehab_adjustments'
   | 'rehab_suggestion_decisions'
+  | 'meditations'
 
 export const SYNC_TABLES: SyncTable[] = [
   'exercises',
@@ -196,6 +208,7 @@ export const SYNC_TABLES: SyncTable[] = [
   'rehab_ladder',
   'rehab_adjustments',
   'rehab_suggestion_decisions',
+  'meditations',
 ]
 
 export interface RowByTable {
@@ -210,4 +223,5 @@ export interface RowByTable {
   rehab_ladder: RehabLadder
   rehab_adjustments: RehabAdjustment
   rehab_suggestion_decisions: RehabSuggestionDecision
+  meditations: Meditation
 }

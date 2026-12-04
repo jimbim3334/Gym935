@@ -55,6 +55,19 @@ export const TYPE_STYLES: Record<PlanType, TypeStyle> = {
   },
 }
 
+/** Mental tab (meditation). Not a plan type, so it lives next to TYPE_STYLES. */
+export const MENTAL_STYLE: TypeStyle = {
+  label: 'Mental',
+  path: '/mental',
+  hero: 'bg-mental-hero text-mental-hero-fg',
+  heroMuted: 'text-mental-hero-muted',
+  heroChip: 'bg-mental-chip',
+  heroButton: 'bg-mental-btn text-mental-btn-fg',
+  soft: 'bg-mental-soft',
+  text: 'text-mental-ink',
+  stroke: 'text-mental-ring',
+}
+
 export const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric' })
 

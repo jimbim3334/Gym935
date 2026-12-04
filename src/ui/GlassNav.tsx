@@ -1,12 +1,13 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { useLocation } from 'wouter'
-import { IconBottle, IconHistory, IconKettlebell, IconMobility, IconMore } from './icons.tsx'
+import { IconBottle, IconHistory, IconKettlebell, IconMental, IconMobility, IconMore } from './icons.tsx'
 import { cx } from './style.ts'
 
 const TABS: { href: string; label: string; icon: ReactNode }[] = [
   { href: '/strength', label: 'Strength', icon: <IconKettlebell size={24} /> },
   { href: '/cardio', label: 'Cardio', icon: <IconBottle size={24} /> },
   { href: '/mobility', label: 'Mobility', icon: <IconMobility size={24} /> },
+  { href: '/mental', label: 'Mental', icon: <IconMental size={24} /> },
 ]
 
 const DRAG_THRESHOLD = 6
@@ -68,7 +69,7 @@ export function GlassNav() {
       <div
         ref={trackRef}
         role="tablist"
-        className="glass relative grid h-16 w-full max-w-[340px] touch-pan-y grid-cols-3 rounded-full p-1.5 select-none"
+        className="glass relative grid h-16 w-full max-w-[420px] touch-pan-y grid-cols-4 rounded-full p-1.5 select-none"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
@@ -79,7 +80,7 @@ export function GlassNav() {
             aria-hidden
             className="pointer-events-none absolute inset-y-1.5 left-1.5"
             style={{
-              width: 'calc((100% - 12px) / 3)',
+              width: `calc((100% - 12px) / ${TABS.length})`,
               transform: `translateX(${lensPos * 100}%)`,
               transition: dragPos !== null ? 'none' : 'transform 0.45s cubic-bezier(0.34, 1.4, 0.5, 1)',
             }}
@@ -104,7 +105,7 @@ export function GlassNav() {
               navigate(t.href)
             }}
             className={cx(
-              'relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-bold transition-colors',
+              'relative z-10 flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-bold transition-colors',
               i === hovered ? 'text-fg' : 'text-muted',
             )}
           >

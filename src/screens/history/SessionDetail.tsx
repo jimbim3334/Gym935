@@ -7,12 +7,14 @@ import { exerciseHistory, isWorkSet, setVolume, type SessionEntry } from '../../
 import { CARDIO_LABELS, exerciseInitials, formatRest, num } from '../../plan/format.ts'
 import type { CardioItemData, ExerciseItemData } from '../../plan/schema.ts'
 import { cardioRowTarget, expandCardio, formatResult, hasResult } from '../../session/cardio.ts'
+import { ATTR_LABELS, formatDelta, sessionGain, type Attr } from '../../progress/character.ts'
 import { describeSet } from '../../session/model.ts'
 import { discardSession } from '../../session/session.ts'
 import { IconCheck, IconChevron } from '../../ui/icons.tsx'
 import { cx, TYPE_STYLES } from '../../ui/style.ts'
 import { Badge, Button, Card, Page, Pill, SectionTitle, Sheet } from '../../ui/ui.tsx'
 import { formatKg, longDate, useHistoryData, type HistoryData } from './data.ts'
+import { ATTR_COLOR, useScoreInput } from './characterData.ts'
 import { StatTile, TypeBadge } from './parts.tsx'
 
 export function SessionDetail({ id }: { id: string }) {
@@ -20,6 +22,7 @@ export function SessionDetail({ id }: { id: string }) {
   const [, navigate] = useLocation()
   const [confirm, setConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const scoreInput = useScoreInput(data?.entries)
 
   if (data === undefined) return <Page title="" back="/verlauf">{null}</Page>
   const entry = data.entries.find((e) => e.session.id === id)
@@ -46,6 +49,7 @@ export function SessionDetail({ id }: { id: string }) {
       <div className="grid grid-cols-2 gap-2">
         {cardio ? <CardioTiles entry={entry} /> : <StrengthTiles entry={entry} />}
       </div>
+      {scoreInput && <Gain gain={sessionGain(scoreInput, s.id)} />}
 
       {cardio
         ? entry.items.map(({ item, logs }) => <CardioItemCard key={item.id} item={item} logs={logs} />)
@@ -208,5 +212,22 @@ function CardioItemCard({ item, logs }: { item: SessionItem; logs: SetLog[] }) {
         })}
       </ul>
     </Card>
+  )
+}
+
+/** What this session added to the character, on its day. */
+function Gain({ gain }: { gain: Partial<Record<Attr, number>> }) {
+  const parts = (Object.entries(gain) as [Attr, number][]).filter(([, v]) => v >= 0.05)
+  if (parts.length === 0) return null
+  return (
+    <Link href="/verlauf" className="mt-2 flex items-center gap-3 rounded-[18px] bg-surface px-4 py-3">
+      <span className="min-w-0 flex-1 text-sm font-semibold text-muted">Charakter durch diese Einheit</span>
+      {parts.map(([a, v]) => (
+        <span key={a} className="flex items-center gap-1.5 text-sm font-extrabold tabular">
+          <span className="size-2 rounded-full" style={{ background: ATTR_COLOR[a].css }} />
+          {ATTR_LABELS[a]} {formatDelta(v)}
+        </span>
+      ))}
+    </Link>
   )
 }

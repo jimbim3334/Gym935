@@ -236,6 +236,7 @@ const TABLE_LABELS: Record<SyncTable, string> = {
   rehab_ladder: 'Wiedereinführungsleiter',
   rehab_adjustments: 'Reha-Anpassungslog',
   rehab_suggestion_decisions: 'Reha-Vorschläge',
+  meditations: 'Meditationen',
 }
 
 export function BackupScreen() {

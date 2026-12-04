@@ -212,3 +212,22 @@ export function IconMobility({ size = 24, className }: GlyphProps) {
     </svg>
   )
 }
+
+/** Seated, meditating figure (Mental tab). */
+export function IconMental({ size = 24, className }: GlyphProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden>
+      <circle cx="12" cy="4.4" r="2.5" fill="currentColor" />
+      <path d="M9.5 8.4h5l.9 7.2H8.6z" fill="currentColor" />
+      <path d="M9.6 9.6 6.4 14.6l3.4 1.2M14.4 9.6l3.2 5-3.4 1.2" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M3 18.6c0-1.7 2.6-2.8 9-2.8s9 1.1 9 2.8-2.6 2.8-9 2.8-9-1.1-9-2.8z" fill="currentColor" />
+    </svg>
+  )
+}
+
+export const IconPause = ({ size = 18 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <rect x="6.5" y="5" width="4" height="14" rx="1.2" />
+    <rect x="13.5" y="5" width="4" height="14" rx="1.2" />
+  </svg>
+)

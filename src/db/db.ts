@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import type {
   Exercise,
   ExerciseAlias,
+  Meditation,
   MetaEntry,
   Plan,
   RehabAdjustment,
@@ -29,6 +30,7 @@ export class TrainingDB extends Dexie {
   rehab_ladder!: EntityTable<RehabLadder, 'id'>
   rehab_adjustments!: EntityTable<RehabAdjustment, 'id'>
   rehab_suggestion_decisions!: EntityTable<RehabSuggestionDecision, 'id'>
+  meditations!: EntityTable<Meditation, 'id'>
 
   constructor(name = 'training') {
     super(name)
@@ -50,6 +52,10 @@ export class TrainingDB extends Dexie {
       rehab_ladder: 'id, updated_at',
       rehab_adjustments: 'id, datum, updated_at',
       rehab_suggestion_decisions: 'id, datum, session_id, updated_at',
+    })
+    // Meditation (Mental tab).
+    this.version(3).stores({
+      meditations: 'id, date, updated_at',
     })
   }
 }
