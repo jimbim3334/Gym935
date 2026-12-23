@@ -1,3 +1,4 @@
+import { Link } from 'wouter'
 import {
   CARDIO_LABELS,
   exerciseInitials,
@@ -146,6 +147,7 @@ export function DayCard({
   defaultOpen = false,
   done = false,
   onStart,
+  editHref,
 }: {
   plan: PlanData
   day: Day
@@ -156,6 +158,8 @@ export function DayCard({
   done?: boolean
   /** Shows a start button inside the card. */
   onStart?: () => void
+  /** Shows a link to the day editor inside the card. */
+  editHref?: string
 }) {
   const style = TYPE_STYLES[plan.type]
   return (
@@ -173,11 +177,20 @@ export function DayCard({
         </div>
         <IconChevron size={18} className="text-muted transition group-open:rotate-90" />
       </summary>
-      {onStart && (
-        <div className="px-3.5 pb-1">
-          <Button size="sm" variant="secondary" onClick={onStart}>
-            <IconPlay size={14} /> {done ? 'Nochmal trainieren' : 'Diesen Tag starten'}
-          </Button>
+      {(onStart || editHref) && (
+        <div className="flex flex-wrap gap-2 px-3.5 pb-1">
+          {onStart && (
+            <Button size="sm" variant="secondary" onClick={onStart}>
+              <IconPlay size={14} /> {done ? 'Nochmal trainieren' : 'Diesen Tag starten'}
+            </Button>
+          )}
+          {editHref && (
+            <Link href={editHref}>
+              <Button size="sm" variant="secondary">
+                Bearbeiten
+              </Button>
+            </Link>
+          )}
         </div>
       )}
       <DayDetails plan={plan} day={day} nameFor={nameFor} />

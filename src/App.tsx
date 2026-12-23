@@ -6,6 +6,9 @@ import { ExerciseDetail } from './screens/history/ExerciseDetail.tsx'
 import { HistoryScreen } from './screens/history/HistoryScreen.tsx'
 import { SessionDetail } from './screens/history/SessionDetail.tsx'
 import { MobilityTab } from './screens/mobility/MobilityTab.tsx'
+import { DayScreen } from './screens/plan/DayScreen.tsx'
+import { NewPlanScreen } from './screens/plan/NewPlanScreen.tsx'
+import { PlanScreen } from './screens/plan/PlanScreen.tsx'
 import { ProgramTab } from './screens/ProgramTab.tsx'
 import { SyncScreen } from './screens/SyncScreen.tsx'
 import { WorkoutScreen } from './screens/WorkoutScreen.tsx'
@@ -59,6 +62,18 @@ export default function App() {
             <Redirect to="/mobility" replace />
           </Route>
           <Route path="/training/:id">{(params) => <WorkoutScreen key={params.id} id={params.id} />}</Route>
+          <Route path="/plan/neu/strength">
+            <NewPlanScreen key="strength" type="strength" />
+          </Route>
+          <Route path="/plan/neu/cardio">
+            <NewPlanScreen key="cardio" type="cardio" />
+          </Route>
+          <Route path="/plan/:id/woche/:week/neu">{(p) => <DayScreen planId={p.id} week={Number(p.week)} dayKey={null} />}</Route>
+          <Route path="/plan/:id/woche/:week/tag/:key">
+            {(p) => <DayScreen key={`${p.week}/${p.key}`} planId={p.id} week={Number(p.week)} dayKey={p.key} />}
+          </Route>
+          <Route path="/plan/:id/woche/:week">{(p) => <PlanScreen planId={p.id} week={Number(p.week)} />}</Route>
+          <Route path="/plan/:id">{(p) => <PlanScreen planId={p.id} week={null} />}</Route>
           <Route path="/verlauf/einheit/:id">{(params) => <SessionDetail key={params.id} id={params.id} />}</Route>
           <Route path="/verlauf/uebung/:id">{(params) => <ExerciseDetail key={params.id} id={params.id} />}</Route>
           <Route path="/verlauf/:view?">{(params) => <HistoryScreen view={params.view} />}</Route>

@@ -5,9 +5,37 @@ import { alive, newId, nowIso, putRows } from '../db/mutate.ts'
 import type { Exercise, ExerciseAlias, Plan } from '../db/types.ts'
 import { normalizeName } from '../lib/text.ts'
 import { applyExerciseIds, type Decision, type ExerciseRef } from './match.ts'
-import type { PlanData } from './schema.ts'
+import type { ExerciseDefinitionData, PlanData } from './schema.ts'
 
 export const userAliasId = (exerciseId: string, aliasNorm: string) => `user:${exerciseId}:${aliasNorm}`
+
+const exerciseFromDefinition = (def: ExerciseDefinitionData, id: string, kind: Exercise['kind']): Exercise => ({
+  id,
+  name: def.name.trim(),
+  equipment: def.equipment,
+  mechanic: def.mechanic,
+  primary_muscles: def.primary_muscles,
+  secondary_muscles: def.secondary_muscles,
+  load_increment_kg: def.load_increment_kg ?? DEFAULT_INCREMENT_KG[def.equipment],
+  kind,
+  assisted: def.assisted,
+  notes: def.notes,
+  is_custom: true,
+  created_at: nowIso(),
+  updated_at: nowIso(),
+  deleted_at: null,
+})
+
+/** Adds an exercise to the catalog. */
+export async function createExercise(db: TrainingDB, def: ExerciseDefinitionData, kind: Exercise['kind']): Promise<Exercise> {
+  return db.transaction('rw', [db.exercises, db.sync_queue], async () => {
+    let id = slugify(def.name) || newId()
+    if (await db.exercises.get(id)) id = `${id}-${newId().slice(0, 6)}`
+    const row = exerciseFromDefinition(def, id, kind)
+    await putRows(db, 'exercises', [row])
+    return row
+  })
+}
 
 export interface ImportInput {
   plan: PlanData
@@ -64,22 +92,7 @@ export async function commitImport(db: TrainingDB, input: ImportInput): Promise<
           if (takenIds.has(id)) id = `${id}-${newId().slice(0, 6)}`
           takenIds.add(id)
           createdByNorm.set(norm, id)
-          newExercises.push({
-            id,
-            name: def.name,
-            equipment: def.equipment,
-            mechanic: def.mechanic,
-            primary_muscles: def.primary_muscles,
-            secondary_muscles: def.secondary_muscles,
-            load_increment_kg: def.load_increment_kg ?? DEFAULT_INCREMENT_KG[def.equipment],
-            kind: plan.type === 'rehab' ? 'rehab' : 'strength',
-            assisted: def.assisted,
-            notes: def.notes,
-            is_custom: true,
-            created_at: ts,
-            updated_at: ts,
-            deleted_at: null,
-          })
+          newExercises.push(exerciseFromDefinition(def, id, plan.type === 'rehab' ? 'rehab' : 'strength'))
         }
         idByKey.set(ref.key, id)
       }
@@ -91,35 +104,38 @@ export async function commitImport(db: TrainingDB, input: ImportInput): Promise<
     const nameById = new Map([...allExercises, ...newExercises].map((e) => [e.id, e.name]))
     const data = applyExerciseIds(plan, idByKey, nameById)
 
-    const plans = alive(await db.plans.where('type').equals(plan.type).toArray())
-    const sameName = plans.filter((p) => p.name.trim().toLowerCase() === plan.name.trim().toLowerCase())
-    const version = sameName.reduce((v, p) => Math.max(v, p.version), 0) + 1
-
-    if (activate) {
-      await putRows(
-        db,
-        'plans',
-        plans.filter((p) => p.is_active).map((p) => ({ ...p, is_active: false })),
-      )
-    }
-
-    const row: Plan = {
-      id: newId(),
-      type: plan.type,
-      name: plan.name,
-      version,
-      is_active: activate,
-      imported_at: ts,
-      source: 'import',
-      current_week: 1,
-      data,
-      created_at: ts,
-      updated_at: ts,
-      deleted_at: null,
-    }
-    await putRows(db, 'plans', [row])
-    return row
+    return insertPlan(db, data, { activate, source: 'import' })
   })
+}
+
+/** Adds a plan row with the next version for its name; call inside a transaction on plans and sync_queue. */
+export async function insertPlan(db: TrainingDB, data: PlanData, opts: { activate: boolean; source: Plan['source'] }): Promise<Plan> {
+  const plans = alive(await db.plans.where('type').equals(data.type).toArray())
+  const sameName = plans.filter((p) => p.name.trim().toLowerCase() === data.name.trim().toLowerCase())
+  const ts = nowIso()
+  if (opts.activate) {
+    await putRows(
+      db,
+      'plans',
+      plans.filter((p) => p.is_active).map((p) => ({ ...p, is_active: false })),
+    )
+  }
+  const row: Plan = {
+    id: newId(),
+    type: data.type,
+    name: data.name,
+    version: sameName.reduce((v, p) => Math.max(v, p.version), 0) + 1,
+    is_active: opts.activate,
+    imported_at: ts,
+    source: opts.source,
+    current_week: 1,
+    data,
+    created_at: ts,
+    updated_at: ts,
+    deleted_at: null,
+  }
+  await putRows(db, 'plans', [row])
+  return row
 }
 
 export async function activatePlan(db: TrainingDB, plan: Plan) {

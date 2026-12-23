@@ -30,6 +30,7 @@ npm run icons    # PWA-Icons aus public/favicon.svg erzeugen
 | `src/db/` | Dexie-Schema, Seed, Schreibzugriffe mit `updated_at` und Sync-Queue |
 | `src/catalog/` | Muskeln, Equipment, Startkatalog (~125 Übungen, englisch mit deutschen Aliasen) |
 | `src/backup/` | Export/Import als JSON, Zusammenführen nach Last-Write-Wins |
+| `src/plan/edit.ts`, `src/screens/plan/` | Plan-Editor: Tage und Wochen ändern, Änderungen auf andere Wochen übertragen |
 | `src/sync/` | Abgleich mit Supabase: Engine (mit Tests gegen echtes Postgres), Anmeldung, Hintergrund-Sync |
 | `src/session/` | Training starten/beenden, Sätze loggen, Wochenfortschritt, Pausentimer |
 | `src/progress/` | Gewichtsempfehlung (Hybrid-Progression, e1RM, Anpassung nach RIR) und Schutz vor zu großen Sprüngen (`guard.ts`: ab 5 % pro Woche Hinweis, ab 10 % Warnung) |

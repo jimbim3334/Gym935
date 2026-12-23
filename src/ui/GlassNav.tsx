@@ -55,7 +55,8 @@ export function GlassNav() {
   }
 
   // The workout screen is full screen; it has its own way back.
-  if (location.startsWith('/training/')) return null
+  // Full-screen tasks: logging a workout, editing a day or creating a plan.
+  if (/^\/training\/|^\/plan\/(neu\/|.*\/(tag\/|neu$))/.test(location)) return null
 
   const lensPos = dragPos ?? (active >= 0 ? active : null)
   const hovered = dragPos !== null ? Math.round(dragPos) : active

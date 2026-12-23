@@ -1,4 +1,4 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'wouter'
 import { IconAlert, IconBack, IconChevron, IconClose } from './icons.tsx'
 import { cx } from './style.ts'
@@ -8,6 +8,7 @@ export function Page({
   eyebrow,
   subtitle,
   back,
+  onBack,
   actions,
   children,
 }: {
@@ -16,6 +17,8 @@ export function Page({
   eyebrow?: string
   subtitle?: string
   back?: string
+  /** Runs before going back; preventDefault() stays on the page. */
+  onBack?: (e: MouseEvent) => void
   actions?: ReactNode
   children: ReactNode
 }) {
@@ -26,6 +29,7 @@ export function Page({
           <div className="pt-3">
             <Link
               href={back}
+              onClick={onBack}
               className="-ml-1 inline-grid size-11 place-items-center rounded-full bg-surface text-fg"
               aria-label="Zurück"
             >

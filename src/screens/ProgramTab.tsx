@@ -79,6 +79,11 @@ export function ProgramTab({ type }: { type: PlanType }) {
               </Button>
             </Link>
           </div>
+          {type !== 'rehab' && (
+            <Link href={`/plan/neu/${type}`} className={cx('relative mt-4 block text-center text-[15px] font-bold underline underline-offset-2', style.heroMuted)}>
+              Oder selbst zusammenstellen
+            </Link>
+          )}
         </div>
       </Page>
     )
@@ -191,9 +196,18 @@ export function ProgramTab({ type }: { type: PlanType }) {
       <SectionTitle>{type === 'cardio' ? 'Einheiten' : 'Übungen'}</SectionTitle>
       <ExerciseCards plan={plan.data} day={nextDay} />
 
-      <SectionTitle action={<span className="text-sm font-semibold text-muted">{plan.name} · v{plan.version}</span>}>
+      <SectionTitle
+        action={
+          <Link href={`/plan/${plan.id}/woche/${shownWeek.week}`} className="text-sm font-bold underline underline-offset-2">
+            Plan bearbeiten
+          </Link>
+        }
+      >
         Wochenplan
       </SectionTitle>
+      <p className="-mt-2 mb-3 truncate px-1 text-sm font-semibold text-muted">
+        {plan.name} · v{plan.version}
+      </p>
       <WeekPicker
         plan={plan.data}
         value={shownWeek.week}
@@ -221,6 +235,7 @@ export function ProgramTab({ type }: { type: PlanType }) {
             day={d}
             index={i}
             done={isCurrent && progress.done.has(d.key)}
+            editHref={`/plan/${plan.id}/woche/${shownWeek.week}/tag/${encodeURIComponent(d.key)}`}
             onStart={canLog && !running && isCurrent ? () => start(d) : undefined}
           />
         )

@@ -243,8 +243,8 @@ export function WorkoutScreen({ id }: { id: string }) {
         <SwapSheet
           current={swapFor.exercise}
           plannedId={swapFor.planned.exercise_id ?? null}
-          onPick={async (exerciseId) => {
-            await swapExercise(db, swapFor.item, exerciseId)
+          onPick={async (exercise) => {
+            await swapExercise(db, swapFor.item, exercise.id)
             setSwapFor(null)
           }}
           onClose={() => setSwapFor(null)}

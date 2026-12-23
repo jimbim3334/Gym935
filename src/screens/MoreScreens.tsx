@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
-import { useSearch } from 'wouter'
+import { Link, useSearch } from 'wouter'
 import { backupFileName, exportBackup, importBackup, type BackupImportResult } from '../backup/backup.ts'
 import { EQUIPMENT_LABELS, MECHANIC_LABELS, MUSCLE_LABELS } from '../catalog/muscles.ts'
 import { db } from '../db/db.ts'
@@ -13,7 +13,7 @@ import { activatePlan } from '../plan/importPlan.ts'
 import { buildPlanPrompt, PLAN_TYPE_LABELS } from '../plan/prompt.ts'
 import { PLAN_TYPES, type PlanType } from '../plan/schema.ts'
 import { useSyncState } from '../sync/auto.ts'
-import { IconBook, IconCloud, IconImport, IconList, IconSave, IconSparkle } from '../ui/icons.tsx'
+import { IconBook, IconCloud, IconImport, IconList, IconPlus, IconSave, IconSparkle } from '../ui/icons.tsx'
 import { formatDate, TYPE_STYLES } from '../ui/style.ts'
 import { Button, Card, fieldClass, MenuLink, Notice, Page, Pill, SectionTitle, Segmented } from '../ui/ui.tsx'
 
@@ -31,7 +31,7 @@ export function MoreScreen() {
         />
         <MenuLink href="/mehr/import" icon={<IconImport size={22} />} title="Plan importieren" subtitle="JSON einfügen oder Datei wählen" />
         <MenuLink href="/mehr/prompt" icon={<IconSparkle size={22} />} title="KI-Prompt kopieren" subtitle="Damit eine KI Pläne im richtigen Format schreibt" />
-        <MenuLink href="/mehr/plaene" icon={<IconList size={22} />} title="Pläne verwalten" subtitle="Aktivieren, exportieren, löschen" />
+        <MenuLink href="/mehr/plaene" icon={<IconList size={22} />} title="Pläne verwalten" subtitle="Erstellen, bearbeiten, aktivieren" />
         <MenuLink href="/mehr/katalog" icon={<IconBook size={22} />} title="Übungskatalog" subtitle="Übungen, Muskeln, Gewichtssprünge" />
         <MenuLink href="/mehr/backup" icon={<IconSave size={22} />} title="Backup" subtitle="Alles als JSON sichern oder einspielen" />
       </div>
@@ -122,7 +122,24 @@ export function PlansScreen() {
 
   return (
     <Page title="Pläne" back="/mehr">
-      {plans?.length === 0 && <Notice tone="info">Noch keine Pläne importiert.</Notice>}
+      <p className="mb-2 px-1 text-sm font-bold text-muted">Neuen Plan selbst zusammenstellen</p>
+      <div className="flex gap-2">
+        <Link href="/plan/neu/strength" className="flex-1">
+          <Button className="w-full">
+            <IconPlus size={18} /> Strength
+          </Button>
+        </Link>
+        <Link href="/plan/neu/cardio" className="flex-1">
+          <Button className="w-full">
+            <IconPlus size={18} /> Cardio
+          </Button>
+        </Link>
+      </div>
+      {plans?.length === 0 && (
+        <div className="mt-3">
+          <Notice tone="info">Noch keine Pläne. Stell oben selbst einen zusammen oder importiere einen.</Notice>
+        </div>
+      )}
       {PLAN_TYPES.map((type) => {
         const list = (plans ?? []).filter((p) => p.type === type)
         if (!list.length) return null
@@ -136,7 +153,7 @@ export function PlansScreen() {
                     <div className="min-w-0">
                       <div className="font-extrabold">{p.name}</div>
                       <div className="text-sm text-muted">
-                        Version {p.version} · importiert {formatDate(p.imported_at)} · {p.data.duration_weeks} Wochen
+                        Version {p.version} · {p.source === 'editor' ? 'erstellt' : 'importiert'} {formatDate(p.imported_at)} · {p.data.duration_weeks} Wochen
                       </div>
                     </div>
                     {p.is_active && <Pill className={`${TYPE_STYLES[type].soft} ${TYPE_STYLES[type].text}`}>Aktiv</Pill>}
@@ -147,6 +164,9 @@ export function PlansScreen() {
                         Aktivieren
                       </Button>
                     )}
+                    <Link href={`/plan/${p.id}`}>
+                      <Button size="sm">Bearbeiten</Button>
+                    </Link>
                     <Button size="sm" onClick={() => exportPlan(p)}>
                       Als JSON exportieren
                     </Button>

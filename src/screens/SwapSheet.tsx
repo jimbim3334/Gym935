@@ -5,22 +5,32 @@ import { db } from '../db/db.ts'
 import { alive } from '../db/mutate.ts'
 import type { Exercise } from '../db/types.ts'
 import { normalizeName } from '../lib/text.ts'
+import { createExercise } from '../plan/importPlan.ts'
+import type { ExerciseDefinitionData } from '../plan/schema.ts'
+import { DefinitionForm } from '../ui/DefinitionForm.tsx'
+import { IconPlus } from '../ui/icons.tsx'
 import { cx } from '../ui/style.ts'
-import { fieldClass, Sheet } from '../ui/ui.tsx'
+import { Button, fieldClass, Sheet } from '../ui/ui.tsx'
 
-/** Pick a replacement exercise; without a query, exercises for the same muscles come first. */
+/** Pick an exercise. With a current one it is a swap: without a query, exercises for the same muscles come first. */
 export function SwapSheet({
   current,
   plannedId,
+  title = 'Übung tauschen',
+  createKind,
   onPick,
   onClose,
 }: {
   current: Exercise | null
   plannedId: string | null
-  onPick: (exerciseId: string) => void
+  title?: string
+  /** Allows adding an exercise that is not in the catalog yet. */
+  createKind?: Exercise['kind']
+  onPick: (exercise: Exercise) => void
   onClose: () => void
 }) {
   const [query, setQuery] = useState('')
+  const [creating, setCreating] = useState<ExerciseDefinitionData | null>(null)
   const data = useLiveQuery(async () => {
     const [exercises, aliases] = await Promise.all([db.exercises.toArray(), db.exercise_aliases.toArray()])
     const names = new Map<string, string[]>()
@@ -36,15 +46,30 @@ export function SwapSheet({
   const list = (data ?? [])
     .filter(({ e, aliases }) => {
       if (e.id === current?.id) return false
-      if (!q) return overlap(e) > 0
+      if (!q) return !current || overlap(e) > 0
       return normalizeName(e.name).includes(q) || aliases.some((a) => a.includes(q))
     })
     .sort((a, b) => overlap(b.e) - overlap(a.e) || a.e.name.localeCompare(b.e.name))
-    .slice(0, 60)
+    .slice(0, current ? 60 : 300)
   const planned = plannedId && plannedId !== current?.id ? data?.find((d) => d.e.id === plannedId)?.e : undefined
 
+  if (creating && createKind) {
+    const ready = creating.name.trim().length > 0 && creating.primary_muscles.length > 0
+    return (
+      <Sheet title="Neue Übung" onClose={onClose}>
+        <DefinitionForm value={creating} onChange={setCreating} />
+        <Button variant="primary" size="lg" className="mt-3 w-full" disabled={!ready} onClick={async () => onPick(await createExercise(db, creating, createKind))}>
+          Anlegen und übernehmen
+        </Button>
+        <Button className="mt-2 w-full" onClick={() => setCreating(null)}>
+          Zurück zur Suche
+        </Button>
+      </Sheet>
+    )
+  }
+
   return (
-    <Sheet title="Übung tauschen" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <input
         type="search"
         value={query}
@@ -52,7 +77,7 @@ export function SwapSheet({
         placeholder="Übung suchen"
         className={`${fieldClass} mb-3 min-h-12`}
       />
-      {!q && <p className="mb-2 px-1 text-sm font-semibold text-muted">Gleiche Muskeln wie {current?.name ?? 'bisher'}</p>}
+      {!q && current && <p className="mb-2 px-1 text-sm font-semibold text-muted">Gleiche Muskeln wie {current.name}</p>}
       <div className="flex flex-col gap-1.5">
         {planned && <Option exercise={planned} hint="Laut Plan" onPick={onPick} />}
         {list.map(({ e }) => (
@@ -60,14 +85,22 @@ export function SwapSheet({
         ))}
         {list.length === 0 && <p className="px-1 py-6 text-center text-muted">Keine Treffer</p>}
       </div>
+      {createKind && (
+        <Button
+          className="mt-3 w-full"
+          onClick={() => setCreating({ name: query.trim(), primary_muscles: [], secondary_muscles: [], equipment: 'machine', mechanic: 'isolation' })}
+        >
+          <IconPlus size={18} /> Neue Übung anlegen
+        </Button>
+      )}
     </Sheet>
   )
 }
 
-function Option({ exercise, hint, onPick }: { exercise: Exercise; hint?: string; onPick: (id: string) => void }) {
+function Option({ exercise, hint, onPick }: { exercise: Exercise; hint?: string; onPick: (e: Exercise) => void }) {
   return (
     <button
-      onClick={() => onPick(exercise.id)}
+      onClick={() => onPick(exercise)}
       className={cx('flex min-h-14 w-full flex-col items-start rounded-[18px] bg-surface px-4 py-2.5 text-left transition active:scale-[0.99]')}
     >
       <span className="font-bold">
