@@ -2,6 +2,7 @@ import type { Mechanic } from '../catalog/muscles.ts'
 import type { SetType } from '../db/types.ts'
 import { num, parseRange, type Range } from '../plan/format.ts'
 import type { LoadData, SetGroupData } from '../plan/schema.ts'
+import { BREAK_DAYS, daysBetween, HARD_LIMIT, loadScore, maxWeight, referenceFor, WEEKLY_LIMIT } from './guard.ts'
 
 /**
  * Load recommendations (hybrid model):
@@ -9,6 +10,7 @@ import type { LoadData, SetGroupData } from '../plan/schema.ts'
  * - Isolations: double progression, add reps first, then the smallest load step.
  * - Rep target changed since last time: estimate the load from e1RM instead.
  * - Decreases need two sessions in a row below the range, so one bad day is not an outlier trigger.
+ * - No suggestion exceeds the limits in guard.ts. If the smallest load step would, reps go up first.
  * - Within a session, the next set is adjusted from the RIR of the set just logged.
  */
 
@@ -37,6 +39,8 @@ export interface ExerciseInfo {
   increment: number
   /** Weight is assistance (assisted pull-up): less weight = harder. */
   assisted?: boolean
+  /** Body weight is part of the load, but not of the logged number. */
+  bodyweight?: boolean
 }
 
 export type RecommendationKind = 'plan' | 'increase' | 'hold' | 'decrease' | 'adjust' | 'new' | 'none'
@@ -59,6 +63,9 @@ export function targetRir(group: Pick<SetGroupData, 'rir' | 'rpe'>): Range | nul
 }
 
 export const repRange = (group: Pick<SetGroupData, 'reps'>) => parseRange(group.reps)
+
+/** How far above the rep range to go before a large load step is taken anyway. */
+const EXTRA_REPS = 5
 
 const mid = (r: Range) => (r.min + r.max) / 2
 
@@ -131,6 +138,8 @@ export interface RecommendInput {
   deload?: boolean
   /** Weight of the top set in this session (actual if logged, else recommended). */
   topSetWeight?: number | null
+  /** Date of this session (YYYY-MM-DD). */
+  today?: string
 }
 
 function fromPlanLoad(load: LoadData, input: RecommendInput): Recommendation {
@@ -175,12 +184,15 @@ export function recommend(input: RecommendInput): Recommendation {
   const step = exercise.increment
   const sessions = history.map((s) => comparableSets(s, group.type)).filter((sets) => sets.length > 0)
   const last = sessions[0]
+  const today = input.today ?? history[0]?.date ?? ''
+  const ref = exercise.assisted || exercise.bodyweight ? null : referenceFor(history, today)
+  const capped = (weight: number, forReps: number) => (ref ? Math.min(weight, maxWeight(ref, forReps, step)) : weight)
 
   if (!last) {
     if (group.type === 'warmup') return { kind: 'none', weight: null, reps: null, reason: 'Aufwärmen' }
     const oneRm = bestE1rm(history)
     if (oneRm !== null && reps && step > 0) {
-      const w = roundTo(loadFor(oneRm, mid(reps), rir ? mid(rir) : 2), step, 'down')
+      const w = capped(roundTo(loadFor(oneRm, mid(reps), rir ? mid(rir) : 2), step, 'down'), mid(reps))
       return { kind: 'adjust', weight: w, reps: null, reason: `Aus geschätztem 1RM (ca. ${kg(roundTo(oneRm, 0.5))})` }
     }
     const goal = rir ? `RIR ${num(rir.min)}${rir.max !== rir.min ? `–${num(rir.max)}` : ''}` : 'die Wiederholungen'
@@ -197,7 +209,7 @@ export function recommend(input: RecommendInput): Recommendation {
   if (reps && lastRange && !sameRange(repRange(lastRange), reps) && step > 0) {
     const oneRm = bestE1rm(history, 2)
     if (oneRm !== null) {
-      const nw = roundTo(loadFor(oneRm, mid(reps), rir ? mid(rir) : 2), step, 'down')
+      const nw = capped(roundTo(loadFor(oneRm, mid(reps), rir ? mid(rir) : 2), step, 'down'), mid(reps))
       return { kind: 'adjust', weight: nw, reps: null, reason: `Neue Vorgabe ${num(reps.min)}–${num(reps.max)} Wdh. · aus geschätztem 1RM` }
     }
   }
@@ -212,13 +224,27 @@ export function recommend(input: RecommendInput): Recommendation {
   if (hitTop) {
     if (input.deload) return { kind: 'hold', weight: w, reps: null, reason: `${lastText} · Deload: Gewicht halten` }
     if (step <= 0 || w === null) return { kind: 'hold', weight: w, reps: reps.max, reason: `${lastText} · Ziel: mehr Wdh. oder schwerere Variante` }
+    const pause = daysBetween(history[0].date, today)
+    if (pause > BREAK_DAYS) {
+      return { kind: 'hold', weight: w, reps: reps.min, reason: `${lastText} · ${Math.round(pause / 7)} Wochen Pause: erst wieder reinkommen` }
+    }
     const rirs = atWeight.map((s) => s.rir).filter((r): r is number => r !== null)
     const avgRir = rirs.length ? rirs.reduce((a, b) => a + b, 0) / rirs.length : null
     // Compounds may jump two steps when every set was clearly too easy.
-    const steps = exercise.mechanic === 'compound' && rir && avgRir !== null && avgRir >= rir.max + 2 ? 2 : 1
+    let steps = exercise.mechanic === 'compound' && rir && avgRir !== null && avgRir >= rir.max + 2 ? 2 : 1
     if (exercise.assisted) {
       const nw = Math.max(0, roundTo(w - step * steps, step))
       return { kind: 'increase', weight: nw, reps: reps.min, reason: `${lastText} · oberes Ende erreicht, ${kg(w - nw)} weniger Unterstützung` }
+    }
+    if (ref) {
+      const jump = (weight: number) => loadScore({ weight, reps: reps.min }) / loadScore(ref.best) - 1
+      if (jump(w + step * steps) > WEEKLY_LIMIT) steps = 1
+      // Small weights: the next dumbbell can be +20 %. Collect a few more reps before taking that step.
+      const done = Math.min(...atWeight.map((s) => s.reps ?? reps.max))
+      if (jump(w + step) > HARD_LIMIT && done < reps.max + EXTRA_REPS) {
+        const percent = Math.round((step / w) * 100)
+        return { kind: 'hold', weight: w, reps: done + 1, reason: `${lastText} · nächstes Gewicht wäre +${percent} %, erst mehr Wdh.` }
+      }
     }
     const nw = roundTo(w + step * steps, step)
     return { kind: 'increase', weight: nw, reps: reps.min, reason: `${lastText} · oberes Ende erreicht, +${kg(nw - w)}` }
@@ -277,4 +303,12 @@ export function adviseNextSet(done: LoggedSet, next: SetGroupData, exercise: Exe
   return nw > w
     ? { weight: nw, tone: 'up', message: `Leichter als geplant · nächster Satz ${kg(nw)}` }
     : { weight: nw, tone: 'down', message: `Schwerer als geplant · nächster Satz ${kg(nw)}` }
+}
+
+/** Keeps the next set within the weekly limit (`max` in kg), also when the last one was above it. */
+export function limitAdvice(advice: NextSetAdvice, doneWeight: number, max: number): NextSetAdvice {
+  if (advice.weight === null || advice.weight <= max) return advice
+  return max < doneWeight
+    ? { weight: max, tone: 'down', message: `Großer Sprung für heute · nächster Satz ${kg(max)}` }
+    : { weight: max, tone: max > doneWeight ? 'up' : 'ok', message: `Leichter als geplant · für heute reichen ${kg(max)}` }
 }

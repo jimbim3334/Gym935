@@ -6,8 +6,9 @@ import { alive } from '../db/mutate.ts'
 import type { Exercise, SetLog } from '../db/types.ts'
 import { num } from '../plan/format.ts'
 import type { PlanType } from '../plan/schema.ts'
+import type { JumpCheck } from '../progress/guard.ts'
 import type { Recommendation } from '../progress/progression.ts'
-import { buildItemModel, pageOrder, pagesOf, type ItemModel, type RowModel } from '../session/model.ts'
+import { buildItemModel, describeSet, pageOrder, pagesOf, type ItemModel, type RowModel } from '../session/model.ts'
 import { formatClock, restTimer, useNow, useRestTimer } from '../session/restTimer.ts'
 import { restFor, rowTarget } from '../session/rows.ts'
 import { discardSession, finishSession, loadHistory, logSet, setExtraSets, swapExercise, unlogSet, type FinishResult } from '../session/session.ts'
@@ -76,6 +77,7 @@ export function WorkoutScreen({ id }: { id: string }) {
         planId: data.session.plan_id,
         week: data.session.week,
         deload: week?.deload ?? false,
+        today: data.session.date,
       }),
     )
   }, [data, history])
@@ -401,6 +403,7 @@ function ExerciseBlock({
           <SetRowView
             key={rm.key}
             rm={rm}
+            jump={jumpOf(model, rm, drafts[rm.key])}
             perSide={!!planned.per_side}
             isNext={rm.key === nextKey}
             draft={drafts[rm.key]}
@@ -428,8 +431,30 @@ function ExerciseBlock({
   )
 }
 
+/** Checks what is typed (before the set) or logged. Untouched rows only show suggestions, which are within the limit. */
+function jumpOf(model: ItemModel, rm: RowModel, draft: Draft | undefined): JumpCheck | null {
+  if (!rm.log && !draft?.weight && !draft?.reps) return null
+  const weight = parseNum(draft?.weight) ?? (rm.log ? (rm.log.weight_kg ?? null) : rm.ghost.weight)
+  const reps = parseNum(draft?.reps) ?? (rm.log ? (rm.log.reps ?? null) : rm.ghost.reps)
+  return model.jump(rm, weight, reps)
+}
+
+function JumpNote({ jump, rm }: { jump: JumpCheck; rm: RowModel }) {
+  const spike = jump.level === 'spike'
+  const best = describeSet({ weight_kg: jump.best.weight, reps: jump.best.reps, rir: null })
+  const { weight, reps } = rm.ghost
+  const better = weight && reps ? `${num(weight)} kg × ${reps}` : reps ? `${reps} Wdh.` : null
+  const tip = rm.log ? 'Für heute reicht das.' : spike && better ? `Besser ${better}.` : 'Danach erst mal halten.'
+  return (
+    <div role="status" className={cx('col-span-5 col-start-2 pb-1 text-xs leading-snug font-bold tabular', spike ? 'text-danger' : 'text-warn')}>
+      {spike ? 'Großer Sprung' : 'Zügiger Sprung'}: +{jump.percent} % Belastung gegenüber {best}. {tip}
+    </div>
+  )
+}
+
 function SetRowView({
   rm,
+  jump,
   perSide,
   isNext,
   draft,
@@ -439,6 +464,7 @@ function SetRowView({
   onCommit,
 }: {
   rm: RowModel
+  jump: JumpCheck | null
   perSide: boolean
   isNext: boolean
   draft: Draft | undefined
@@ -507,6 +533,7 @@ function SetRowView({
       {rm.last && (
         <div className="col-span-5 col-start-2 -mt-0.5 pb-0.5 text-[11px] font-semibold text-muted tabular">Zuletzt {rm.last}</div>
       )}
+      {jump && <JumpNote jump={jump} rm={rm} />}
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { num } from '../plan/format.ts'
 import type { ExerciseItemData, SetGroupData } from '../plan/schema.ts'
 import {
   adviseNextSet,
+  limitAdvice,
   comparableSets,
   workingWeight,
   recommend,
@@ -14,6 +15,7 @@ import {
   type PastSet,
   type Recommendation,
 } from '../progress/progression.ts'
+import { checkJump, maxWeight, referenceFor, type JumpCheck } from '../progress/guard.ts'
 import { rehabMeta } from '../rehab/apply.ts'
 import { expandRows, isHoldRow, type SetRow } from './rows.ts'
 
@@ -38,12 +40,15 @@ export interface ItemModel {
   rec: Recommendation | null
   advice: NextSetAdvice | null
   done: number
+  /** Compares typed or logged values with the last weeks; null = no big jump. */
+  jump: (rm: RowModel, weight: number | null, reps: number | null) => JumpCheck | null
 }
 
 export const exerciseInfo = (e: Exercise | null): ExerciseInfo => ({
   mechanic: e?.mechanic ?? 'compound',
   increment: e?.load_increment_kg ?? 2.5,
   assisted: e?.assisted,
+  bodyweight: e?.equipment === 'bodyweight',
 })
 
 export function describeSet(s: Pick<PastSet, 'weight_kg' | 'reps' | 'rir'>, hold = false) {
@@ -62,10 +67,14 @@ export function buildItemModel(args: {
   planId: string | null
   week: number | null
   deload: boolean
+  /** Date of the session being logged. */
+  today: string
 }): ItemModel {
   const { item, exercise, history } = args
   const planned = item.planned as ExerciseItemData
   const info = exerciseInfo(exercise)
+  const repsOnly = !!(info.assisted || info.bodyweight)
+  const ref = repsOnly ? null : referenceFor(history, args.today)
   const rows = expandRows(planned, item.extra_sets ?? 0)
   const logs = new Map(args.logs.filter((l) => l.session_item_id === item.id).map((l) => [l.set_index, l]))
 
@@ -79,7 +88,12 @@ export function buildItemModel(args: {
     const group = planned.sets[gi]
     const topSetWeight =
       (topLogged ? logs.get(topLogged.index)!.weight_kg : null) ?? (topIndex >= 0 && topIndex !== gi ? recFor(topIndex).weight : null)
-    let r = recommend({ group, exercise: info, history, planId: args.planId, week: args.week, deload: args.deload, topSetWeight })
+    let r = recommend({ group, exercise: info, history, planId: args.planId, week: args.week, deload: args.deload, topSetWeight, today: args.today })
+    // Plan loads are followed as written, but a big jump is pointed out.
+    if (r.kind === 'plan' && group.type !== 'warmup') {
+      const j = checkJump({ weight: r.weight, reps: repRange(group)?.min ?? null }, history, args.today, { repsOnly })
+      if (j) r = { ...r, reason: `${r.reason} · Achtung, +${j.percent} % Belastung gegenüber ${describeSet({ weight_kg: j.best.weight, reps: j.best.reps, rir: null })}` }
+    }
     // Shoulder rehab: on yellow days nothing goes up.
     if (rehabMeta(item.planned)?.noIncrease && r.kind === 'increase') {
       const last = history[0] ? workingWeight(comparableSets(history[0], group.type)) : null
@@ -87,6 +101,16 @@ export function buildItemModel(args: {
     }
     recs.set(gi, r)
     return r
+  }
+
+  /** Suggestion after a logged set, kept within the weekly limit. */
+  const nextAdvice = (log: SetLog, row: SetRow): NextSetAdvice | null => {
+    const done = logValues(log)
+    const advice = adviseNextSet(done, row.group, info)
+    const range = repRange(row.group)
+    if (!advice || !ref || !range || done.weight_kg === null) return advice
+    const max = Math.max(maxWeight(ref, (range.min + range.max) / 2, info.increment), recFor(row.groupIndex).weight ?? 0)
+    return limitAdvice(advice, done.weight_kg, max)
   }
 
   // Last time's sets of each type, from the newest session that has that type.
@@ -116,7 +140,7 @@ export function buildItemModel(args: {
       .at(-1)
     let weight: number | null
     if (row.type === 'warmup') weight = rec.kind === 'plan' ? rec.weight : (lastSet?.weight_kg ?? rec.weight)
-    else if (prev) weight = adviseNextSet(logValues(prev), group, info)?.weight ?? prev.weight_kg ?? null
+    else if (prev) weight = nextAdvice(prev, row)?.weight ?? prev.weight_kg ?? null
     else weight = rec.weight ?? lastSet?.weight_kg ?? null
 
     const range = repRange(group)
@@ -141,7 +165,7 @@ export function buildItemModel(args: {
   if (lastDone) {
     const nextOpen = models.find((m) => !m.log && m.row.index > lastDone.row.index)
     if (nextOpen && nextOpen.row.groupIndex === lastDone.row.groupIndex) {
-      advice = adviseNextSet(logValues(lastDone.log!), nextOpen.row.group, info)
+      advice = nextAdvice(lastDone.log!, nextOpen.row)
     }
   }
 
@@ -154,6 +178,12 @@ export function buildItemModel(args: {
     rec: mainIndex >= 0 ? recFor(mainIndex) : null,
     advice,
     done: models.filter((m) => m.log).length,
+    jump: (rm, weight, reps) => {
+      if (rm.row.type === 'warmup' || rm.hold) return null
+      // Never argue with the app's own suggestion.
+      const suggested = recFor(rm.row.groupIndex).kind !== 'plan' && (weight ?? 0) <= (rm.ghost.weight ?? 0) && (reps ?? 0) <= (rm.ghost.reps ?? 0)
+      return suggested ? null : checkJump({ weight, reps }, history, args.today, { repsOnly })
+    },
   }
 }
 
