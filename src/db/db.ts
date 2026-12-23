@@ -53,7 +53,8 @@ export class TrainingDB extends Dexie {
       rehab_adjustments: 'id, datum, updated_at',
       rehab_suggestion_decisions: 'id, datum, session_id, updated_at',
     })
-    // Meditation (Mental tab).
+    // Meditation. The Mental tab is currently removed; the table stays, because version 3 has shipped
+    // and may hold entries. Backups still include it.
     this.version(3).stores({
       meditations: 'id, date, updated_at',
     })

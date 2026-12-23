@@ -159,7 +159,7 @@ export interface RehabSuggestionDecision extends SyncFields {
   ladder?: { id: string; action: string; status: LadderStatus; stufe: number } | null
 }
 
-/** One meditation, from the timer or added afterwards (Mental tab). */
+/** One meditation, from the timer or added afterwards. No UI at the moment (Mental tab removed). */
 export interface Meditation extends SyncFields {
   /** Local calendar date, YYYY-MM-DD. */
   date: string
