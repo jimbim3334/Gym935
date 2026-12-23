@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { db } from './db/db.ts'
 import { ensureSeed } from './db/seed.ts'
+import { startAutoSync } from './sync/auto.ts'
 import './index.css'
 
 async function requestPersistentStorage() {
@@ -23,6 +24,7 @@ ensureSeed(db)
       </StrictMode>,
     )
     void requestPersistentStorage()
+    startAutoSync()
   })
   .catch((e: unknown) => {
     root.render(

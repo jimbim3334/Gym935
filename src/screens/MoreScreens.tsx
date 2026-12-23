@@ -12,15 +12,23 @@ import { num } from '../plan/format.ts'
 import { activatePlan } from '../plan/importPlan.ts'
 import { buildPlanPrompt, PLAN_TYPE_LABELS } from '../plan/prompt.ts'
 import { PLAN_TYPES, type PlanType } from '../plan/schema.ts'
-import { IconBook, IconImport, IconList, IconSave, IconSparkle } from '../ui/icons.tsx'
+import { useSyncState } from '../sync/auto.ts'
+import { IconBook, IconCloud, IconImport, IconList, IconSave, IconSparkle } from '../ui/icons.tsx'
 import { formatDate, TYPE_STYLES } from '../ui/style.ts'
 import { Button, Card, fieldClass, MenuLink, Notice, Page, Pill, SectionTitle, Segmented } from '../ui/ui.tsx'
 
 export function MoreScreen() {
   const persisted = useLiveQuery(async () => (await db.meta.get('storage_persisted'))?.value as boolean | undefined, [])
+  const sync = useSyncState()
   return (
     <Page title="Mehr">
       <div className="flex flex-col gap-2">
+        <MenuLink
+          href="/mehr/sync"
+          icon={<IconCloud size={22} />}
+          title="Konto & Sync"
+          subtitle={sync.user ? (sync.error ?? sync.user.email) : 'Anmelden, um Handy und Mac abzugleichen'}
+        />
         <MenuLink href="/mehr/import" icon={<IconImport size={22} />} title="Plan importieren" subtitle="JSON einfügen oder Datei wählen" />
         <MenuLink href="/mehr/prompt" icon={<IconSparkle size={22} />} title="KI-Prompt kopieren" subtitle="Damit eine KI Pläne im richtigen Format schreibt" />
         <MenuLink href="/mehr/plaene" icon={<IconList size={22} />} title="Pläne verwalten" subtitle="Aktivieren, exportieren, löschen" />
@@ -28,7 +36,7 @@ export function MoreScreen() {
         <MenuLink href="/mehr/backup" icon={<IconSave size={22} />} title="Backup" subtitle="Alles als JSON sichern oder einspielen" />
       </div>
       <p className="mt-6 px-1 text-sm text-muted">
-        Daten liegen lokal auf diesem Gerät.{' '}
+        {sync.user ? 'Daten liegen auf diesem Gerät und in deinem Konto.' : 'Daten liegen nur lokal auf diesem Gerät.'}{' '}
         {persisted === true && 'Der Browser hat dauerhaften Speicher zugesagt.'}
         {persisted === false && 'Tipp: Als App zum Home-Bildschirm hinzufügen, damit iOS die Daten nicht aufräumt.'}
       </p>

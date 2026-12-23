@@ -5,7 +5,7 @@ import type { TrainingDB } from './db.ts'
 import type { Exercise, ExerciseAlias } from './types.ts'
 
 /** Fixed old timestamp for seed rows: any edit by the user wins last-write-wins. */
-const SEED_TS = '2026-01-01T00:00:00.000Z'
+export const SEED_TS = '2026-01-01T00:00:00.000Z'
 
 export const seedAliasId = (exerciseId: string, aliasNorm: string) => `seed:${exerciseId}:${aliasNorm}`
 

@@ -7,6 +7,7 @@ import { HistoryScreen } from './screens/history/HistoryScreen.tsx'
 import { SessionDetail } from './screens/history/SessionDetail.tsx'
 import { MobilityTab } from './screens/mobility/MobilityTab.tsx'
 import { ProgramTab } from './screens/ProgramTab.tsx'
+import { SyncScreen } from './screens/SyncScreen.tsx'
 import { WorkoutScreen } from './screens/WorkoutScreen.tsx'
 import { GlassNav } from './ui/GlassNav.tsx'
 import { Button } from './ui/ui.tsx'
@@ -67,6 +68,7 @@ export default function App() {
           <Route path="/mehr/plaene" component={PlansScreen} />
           <Route path="/mehr/katalog" component={CatalogScreen} />
           <Route path="/mehr/backup" component={BackupScreen} />
+          <Route path="/mehr/sync" component={SyncScreen} />
           <Route>
             <Redirect to="/strength" replace />
           </Route>

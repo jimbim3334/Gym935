@@ -39,8 +39,8 @@ export default defineConfig({
       devOptions: { enabled: false },
     }),
   ],
-  // React + zod + Dexie land in one ~150 kB gzip chunk; fine for an offline-cached PWA.
-  build: { chunkSizeWarningLimit: 700 },
+  // React + zod + Dexie + Supabase land in one ~260 kB gzip chunk; fine for an offline-cached PWA.
+  build: { chunkSizeWarningLimit: 1000 },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],

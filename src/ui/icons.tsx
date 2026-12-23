@@ -123,6 +123,12 @@ export const IconSwap = (p: IconProps) => (
   </Icon>
 )
 
+export const IconCloud = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96 6 6 0 0 1 11.5 1.02A4 4 0 0 1 17.5 18.5z" />
+  </Icon>
+)
+
 export const IconPlus = (p: IconProps) => (
   <Icon {...p}>
     <path d="M12 5v14M5 12h14" />

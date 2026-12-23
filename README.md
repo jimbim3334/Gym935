@@ -1,7 +1,8 @@
 # Training
 
 Persönliche Workout-App als PWA: Pläne werden von einer KI als JSON erzeugt und importiert. Geloggt wird auf dem
-iPhone, ausgewertet am Mac. Die Daten liegen lokal (IndexedDB), ab Phase 5 kommt ein Sync über Supabase dazu.
+iPhone, ausgewertet am Mac. Die Daten liegen lokal (IndexedDB) und werden nach der Anmeldung
+über Supabase zwischen den Geräten abgeglichen.
 
 ## Entwicklung
 
@@ -29,6 +30,7 @@ npm run icons    # PWA-Icons aus public/favicon.svg erzeugen
 | `src/db/` | Dexie-Schema, Seed, Schreibzugriffe mit `updated_at` und Sync-Queue |
 | `src/catalog/` | Muskeln, Equipment, Startkatalog (~125 Übungen, englisch mit deutschen Aliasen) |
 | `src/backup/` | Export/Import als JSON, Zusammenführen nach Last-Write-Wins |
+| `src/sync/` | Abgleich mit Supabase: Engine (mit Tests gegen echtes Postgres), Anmeldung, Hintergrund-Sync |
 | `src/session/` | Training starten/beenden, Sätze loggen, Wochenfortschritt, Pausentimer |
 | `src/progress/` | Gewichtsempfehlung (Hybrid-Progression, e1RM, Anpassung nach RIR) |
 | `src/screens/`, `src/ui/` | Oberfläche |
@@ -36,13 +38,27 @@ npm run icons    # PWA-Icons aus public/favicon.svg erzeugen
 ## Datenmodell
 
 Alle synchronisierten Tabellen haben `id` (UUID bzw. stabile Slugs für Katalogübungen), `created_at`, `updated_at`,
-`deleted_at` (Soft Delete) und später `user_id`. Plan und Historie sind getrennt: Trainings speichern Planversion
+`deleted_at` (Soft Delete). Plan und Historie sind getrennt: Trainings speichern Planversion
 und Zielwerte als Snapshot.
 
 - `exercises`, `exercise_aliases`: Katalog und gemerkte Namenszuordnungen
 - `plans`: importierte Pläne (`type` = strength/cardio/rehab, `version`, `is_active`, `current_week`, `data`)
 - `sessions`, `session_items`, `set_logs`: geloggte Trainings. Jede Übung speichert die Planvorgabe als Kopie, damit spätere Re-Importe den Verlauf nicht verändern.
-- `sync_queue`: lokale Änderungen, die noch hochgeladen werden müssen (ab Phase 5)
+- `sync_queue`: lokale Änderungen, die noch hochgeladen werden müssen
+
+## Sync einrichten (Supabase)
+
+1. SQL Editor: Inhalt von [supabase/schema.sql](supabase/schema.sql) einfügen und ausführen.
+2. Authentication → Users → „Add user → Create new user“: E-Mail und Passwort, „Auto Confirm User“ anhaken.
+3. Authentication → Sign In / Providers: „Allow new users to sign up“ ausschalten, damit niemand sonst ein Konto anlegt.
+4. Optional für „Code per E-Mail“: Authentication → Emails → Vorlage „Magic Link“ muss `{{ .Token }}` enthalten.
+
+URL und öffentlicher Key stehen in `src/sync/client.ts` (für Tests überschreibbar mit `VITE_SUPABASE_URL` und
+`VITE_SUPABASE_KEY` in `.env.local`). Der Key darf öffentlich sein: Ohne Anmeldung gibt die Datenbank nichts heraus,
+und angemeldet sieht jeder nur eigene Zeilen. Einen `service_role`- oder Secret-Key nie eintragen.
+
+Es gibt nur eine Server-Tabelle (`sync_rows`) mit den lokalen Zeilen als JSON. Bei gleichzeitigen Änderungen gewinnt
+die neuere.
 
 ## Deployment (Vercel)
 
