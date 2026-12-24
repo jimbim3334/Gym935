@@ -10,6 +10,8 @@ import type { ExercisePlanData } from './schema.ts'
 import { cleanJsonText, validatePlanObject, validatePlanText } from './validate.ts'
 
 const example = (name: string) => readFileSync(new URL(`../../docs/examples/${name}.json`, import.meta.url), 'utf8')
+/** The former weekly "rehab" plan: no longer importable in the app, but stored ones must stay readable. */
+const weeklyRehab = readFileSync(new URL('./fixtures/rehab-weekly.json', import.meta.url), 'utf8')
 
 const TS = '2026-01-01T00:00:00.000Z'
 const exercises: Exercise[] = SEED_EXERCISES.map((s) => ({
@@ -42,7 +44,7 @@ describe('seed catalog', () => {
 })
 
 describe('example plans', () => {
-  for (const name of ['strength', 'cardio', 'rehab']) {
+  for (const name of ['strength', 'cardio']) {
     it(`${name}.json is valid`, () => {
       const res = validatePlanText(example(name))
       if (!res.ok) throw new Error(JSON.stringify(res.errors, null, 2))
@@ -62,8 +64,8 @@ describe('example plans', () => {
     expect(resolution.status === 'ask' && resolution.definition?.name).toBe('Landmine Press')
   })
 
-  it('rehab example resolves fully against the catalog', () => {
-    const res = validatePlanText(example('rehab'))
+  it('still reads the former weekly rehab format', () => {
+    const res = validatePlanText(weeklyRehab)
     if (!res.ok) throw new Error('invalid')
     const unresolved = collectRefs(res.plan as ExercisePlanData).filter((r) => resolveRef(r, index).status !== 'resolved')
     expect(unresolved).toEqual([])
@@ -79,6 +81,11 @@ describe('validation messages', () => {
 
   it('strips markdown fences', () => {
     expect(cleanJsonText('Hier dein Plan:\n```json\n{"a":1}\n```\nViel Erfolg!')).toBe('{"a":1}')
+  })
+
+  it('repairs typographic quotes only when the JSON is broken without it', () => {
+    expect(cleanJsonText('{“a”: 1}')).toBe('{"a": 1}')
+    expect(JSON.parse(cleanJsonText('{"a": "erst „locker“, dann mehr"}'))).toEqual({ a: 'erst „locker“, dann mehr' })
   })
 
   it('locates structural errors by week, day and exercise name', () => {
@@ -152,7 +159,7 @@ describe('exercise matching', () => {
   })
 
   it('writes ids and canonical names into the plan', () => {
-    const res = validatePlanText(example('rehab'))
+    const res = validatePlanText(weeklyRehab)
     if (!res.ok) throw new Error('invalid')
     const refs = collectRefs(res.plan as ExercisePlanData)
     const idByKey = new Map(refs.map((r) => [r.key, (resolveRef(r, index) as { exercise_id: string }).exercise_id]))

@@ -38,6 +38,40 @@ export const adjustmentId = (datum: string, text: string) => `adj:${datum}:${has
 
 const where = (path: PropertyKey[]) => (path.length ? path.map((p) => (typeof p === 'number' ? `[${p + 1}]` : String(p))).join(' › ') : 'JSON')
 
+/** Sections only a mobility plan has, enough to recognize one that is incomplete. */
+const MOBILITY_SECTIONS = ['ampel', 'miniRoutine', 'stabiBlock', 'wiedereinfuehrung']
+
+const asObject = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null)
+
+/**
+ * Does this text belong to the Mobility tab? True for a mobility plan (alone or as an export with
+ * check-ins) and for a weekly plan with type "rehab", which parseRehabJson then explains.
+ */
+export function isMobilityJson(input: string): boolean {
+  let raw: Record<string, unknown> | null
+  try {
+    raw = asObject(JSON.parse(cleanJsonText(input)))
+  } catch {
+    return false
+  }
+  if (!raw) return false
+  const plan = asObject(raw.plan) ?? raw
+  return raw.type === 'rehab' || MOBILITY_SECTIONS.some((k) => k in plan)
+}
+
+/** Weekly plans (Strength, Cardio, the former "rehab" type) have a format the Mobility tab can't show. */
+function weeklyPlanError(raw: unknown): PlanMessage | null {
+  const obj = asObject(raw)
+  if (!obj || !Array.isArray(obj.weeks)) return null
+  if (obj.type === 'strength' || obj.type === 'cardio') {
+    return { where: 'Plan', message: `Das ist ein ${obj.type === 'strength' ? 'Strength' : 'Cardio'}-Plan. Importiere ihn unter „Mehr“ → „Plan importieren“.` }
+  }
+  return {
+    where: 'Plan',
+    message: 'Das ist ein Wochenplan mit Trainingstagen, den der Mobility-Tab nicht anzeigen kann. Lass ihn mit dem Mobility-Prompt unter „Mehr“ → „KI-Prompt kopieren“ neu schreiben.',
+  }
+}
+
 export type RehabParseResult =
   | { ok: true; kind: 'bundle'; bundle: RehabBundle }
   | { ok: true; kind: 'plan'; plan: RehabPlanData }
@@ -54,6 +88,8 @@ export function parseRehabJson(input: string): RehabParseResult {
   } catch (err) {
     return { ok: false, errors: [{ where: 'JSON', message: `Ungültiges JSON: ${err instanceof Error ? err.message : err}` }] }
   }
+  const weekly = weeklyPlanError(raw)
+  if (weekly) return { ok: false, errors: [weekly] }
   const isBundle = !!raw && typeof raw === 'object' && 'plan' in raw
   const res = (isBundle ? rehabBundleSchema : rehabPlanSchema).safeParse(raw)
   if (!res.success) {

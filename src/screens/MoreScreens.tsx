@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import { useMemo, useState, type ChangeEvent } from 'react'
 import { Link, useSearch } from 'wouter'
 import { backupFileName, exportBackup, importBackup, type BackupImportResult } from '../backup/backup.ts'
 import { EQUIPMENT_LABELS, MECHANIC_LABELS, MUSCLE_LABELS } from '../catalog/muscles.ts'
@@ -12,6 +12,8 @@ import { num } from '../plan/format.ts'
 import { activatePlan } from '../plan/importPlan.ts'
 import { buildPlanPrompt, PLAN_TYPE_LABELS } from '../plan/prompt.ts'
 import { PLAN_TYPES, type PlanType } from '../plan/schema.ts'
+import { buildMobilityPrompt } from '../rehab/prompt.ts'
+import { getActiveRehabPlan, planWithLadder } from '../rehab/store.ts'
 import { useSyncState } from '../sync/auto.ts'
 import { IconBook, IconCloud, IconImport, IconList, IconPlus, IconSave, IconSparkle } from '../ui/icons.tsx'
 import { formatDate, TYPE_STYLES } from '../ui/style.ts'
@@ -44,35 +46,48 @@ export function MoreScreen() {
   )
 }
 
+function readDraft(key: string) {
+  try {
+    return localStorage.getItem(key) ?? ''
+  } catch {
+    return ''
+  }
+}
+
 export function PromptScreen() {
   const params = new URLSearchParams(useSearch())
   const initial = (PLAN_TYPES as readonly string[]).includes(params.get('type') ?? '') ? (params.get('type') as PlanType) : 'strength'
   const [type, setType] = useState<PlanType>(initial)
-  const [wishes, setWishes] = useState(() => {
-    try {
-      return localStorage.getItem('prompt-wishes') ?? ''
-    } catch {
-      return ''
-    }
-  })
+  // Mobility keeps its own draft: there the wishes say what to change in the current plan.
+  const draftKey = type === 'rehab' ? 'prompt-wishes-mobility' : 'prompt-wishes'
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const wishes = drafts[draftKey] ?? readDraft(draftKey)
   const [copied, setCopied] = useState(false)
   const exercises = useLiveQuery(async () => alive(await db.exercises.toArray()), [])
 
-  useEffect(() => {
+  const mobility = useLiveQuery(async () => {
+    const row = await getActiveRehabPlan(db)
+    return row ? planWithLadder(row.plan, alive(await db.rehab_ladder.toArray())) : null
+  }, [])
+  const ready = exercises !== undefined && mobility !== undefined
+
+  function setWishes(text: string) {
+    setDrafts((d) => ({ ...d, [draftKey]: text }))
     try {
-      localStorage.setItem('prompt-wishes', wishes)
+      localStorage.setItem(draftKey, text)
     } catch {
       // Private mode: the draft is just not remembered.
     }
-  }, [wishes])
+  }
 
   const prompt = useMemo(() => {
     const list = (exercises ?? [])
-      .filter((e) => (type === 'strength' ? e.kind === 'strength' : true))
-      .sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === type ? -1 : 1))
+      .filter((e) => e.kind === 'strength')
+      .sort((a, b) => a.name.localeCompare(b.name))
       .map((e) => ({ id: e.id, name: e.name }))
-    return buildPlanPrompt(type, list, wishes.trim() || undefined)
-  }, [exercises, type, wishes])
+    const text = wishes.trim() || undefined
+    return type === 'rehab' ? buildMobilityPrompt(mobility ?? null, list, text) : buildPlanPrompt(type, list, text)
+  }, [exercises, mobility, type, wishes])
 
   async function copy() {
     if (await copyText(prompt)) {
@@ -94,16 +109,22 @@ export function PromptScreen() {
           value={wishes}
           onChange={(e) => setWishes(e.target.value)}
           rows={5}
-          placeholder="z. B. 12 Wochen Hypertrophie, 4 Tage Upper/Lower, Fokus Rücken und Schultern, Gym mit Maschinen, Schulter links empfindlich, Deload in Woche 6 und 12"
+          placeholder={
+            type === 'rehab'
+              ? 'z. B. Mini-Routine mit mehr Hüfte, Stabi-Block nur noch 2 Übungen, Seitheben erst ab Zyklus 5'
+              : 'z. B. 12 Wochen Hypertrophie, 4 Tage Upper/Lower, Fokus Rücken und Schultern, Gym mit Maschinen, Schulter links empfindlich, Deload in Woche 6 und 12'
+          }
           className={`${fieldClass} p-4`}
         />
       </label>
-      <Button variant="primary" size="lg" className="mt-3 w-full" onClick={copy}>
+      <Button variant="primary" size="lg" className="mt-3 w-full" onClick={copy} disabled={!ready}>
         {copied ? 'Kopiert ✓' : `${PLAN_TYPE_LABELS[type]}-Prompt kopieren`}
       </Button>
       <p className="mt-2 text-sm text-muted">
-        In ChatGPT, Claude o. Ä. einfügen. Die JSON-Antwort dann unter „Plan importieren“ einfügen. Der Prompt enthält
-        deinen aktuellen Übungskatalog.
+        In ChatGPT, Claude o. Ä. einfügen. Die JSON-Antwort dann unter „Plan importieren“ einfügen.{' '}
+        {type === 'rehab' && mobility
+          ? 'Der Prompt enthält deinen aktuellen Mobility-Plan und den Übungskatalog, aber keine Check-ins. Mit Check-ins geht es über „Export für Claude“ im Mobility-Tab.'
+          : 'Der Prompt enthält deinen aktuellen Übungskatalog.'}
       </p>
       <SectionTitle>Vorschau</SectionTitle>
       <pre className="max-h-96 overflow-auto rounded-[22px] bg-surface p-4 text-xs whitespace-pre-wrap">{prompt}</pre>
@@ -146,6 +167,11 @@ export function PlansScreen() {
         return (
           <div key={type}>
             <SectionTitle>{PLAN_TYPE_LABELS[type]}</SectionTitle>
+            {type === 'rehab' && (
+              <p className="-mt-1 mb-3 px-1 text-sm font-medium text-muted">
+                Wochenpläne kann der Mobility-Tab nicht anzeigen, diese hier werden also nirgends benutzt. Deinen Mobility-Plan findest du im Mobility-Tab unter „Plan“.
+              </p>
+            )}
             <div className="space-y-2">
               {list.map((p) => (
                 <Card key={p.id} className="p-4">
@@ -156,10 +182,10 @@ export function PlansScreen() {
                         Version {p.version} · {p.source === 'editor' ? 'erstellt' : 'importiert'} {formatDate(p.imported_at)} · {p.data.duration_weeks} Wochen
                       </div>
                     </div>
-                    {p.is_active && <Pill className={`${TYPE_STYLES[type].soft} ${TYPE_STYLES[type].text}`}>Aktiv</Pill>}
+                    {p.is_active && type !== 'rehab' && <Pill className={`${TYPE_STYLES[type].soft} ${TYPE_STYLES[type].text}`}>Aktiv</Pill>}
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {!p.is_active && (
+                    {!p.is_active && type !== 'rehab' && (
                       <Button size="sm" variant="primary" onClick={() => activatePlan(db, p)}>
                         Aktivieren
                       </Button>

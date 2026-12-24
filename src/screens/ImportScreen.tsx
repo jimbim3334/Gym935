@@ -10,11 +10,13 @@ import { buildIndex, collectRefs, refKey, resolveRef, type Decision, type Exerci
 import { PLAN_TYPE_LABELS } from '../plan/prompt.ts'
 import type { ExerciseDefinitionData, ExercisePlanData, PlanData } from '../plan/schema.ts'
 import { validatePlanText, type PlanMessage } from '../plan/validate.ts'
+import { getActiveRehabPlan, isMobilityJson } from '../rehab/store.ts'
 import { IconCheck } from '../ui/icons.tsx'
 import { DefinitionForm } from '../ui/DefinitionForm.tsx'
 import { DayCard, WeekHeader, WeekPicker } from '../ui/PlanView.tsx'
 import { cx, TYPE_STYLES } from '../ui/style.ts'
 import { Button, Card, Notice, Page, Pill, SectionTitle } from '../ui/ui.tsx'
+import { RehabImport } from './mobility/RehabImport.tsx'
 
 interface Question {
   ref: ExerciseRef
@@ -64,16 +66,26 @@ export function ImportScreen() {
   const [inputWarnings, setInputWarnings] = useState<PlanMessage[]>([])
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [answers, setAnswers] = useState<Record<string, Answer>>({})
-  const [step, setStep] = useState<'input' | 'match' | 'preview'>('input')
+  const [step, setStep] = useState<'input' | 'match' | 'preview' | 'mobility'>('input')
   const [activate, setActivate] = useState(true)
   const [busy, setBusy] = useState(false)
   const [commitError, setCommitError] = useState<string | null>(null)
 
   const exercises = useLiveQuery(async () => alive(await db.exercises.toArray()).sort((a, b) => a.name.localeCompare(b.name)), [])
+  const mobility = useLiveQuery(() => getActiveRehabPlan(db), [])
   const exerciseById = useMemo(() => new Map((exercises ?? []).map((e) => [e.id, e])), [exercises])
 
   async function check(source = text) {
     setCommitError(null)
+    // Mobility plans have their own format and their own confirmation step.
+    if (isMobilityJson(source)) {
+      setErrors([])
+      setInputWarnings([])
+      setAnalysis(null)
+      setStep('mobility')
+      window.scrollTo({ top: 0 })
+      return
+    }
     const res = validatePlanText(source)
     setInputWarnings(res.warnings)
     if (!res.ok) {
@@ -188,6 +200,19 @@ export function ImportScreen() {
         onBack={() => setStep(analysis.questions.length ? 'match' : 'input')}
         onConfirm={confirm}
       />
+    )
+  }
+
+  if (step === 'mobility') {
+    return (
+      <Page
+        title="Mobility-Plan importieren"
+        actions={<Button size="sm" variant="ghost" onClick={() => setStep('input')}>Zurück</Button>}
+      >
+        {mobility !== undefined && (
+          <RehabImport current={mobility?.plan ?? null} initialText={text} onDone={() => navigate('/mobility/plan')} />
+        )}
+      </Page>
     )
   }
 

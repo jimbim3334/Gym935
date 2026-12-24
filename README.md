@@ -11,7 +11,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm test         # Unit-Tests (Plan-Format, Abgleich, Import, Backup)
 npm run build    # Typecheck + Produktions-Build inkl. Service Worker
-npm run docs     # docs/plan-schema.json und docs/PLAN_PROMPT.md neu erzeugen
+npm run docs     # Schema, Prompt-Vorlagen und Mobility-Beispiel in docs/ neu erzeugen
 npm run icons    # PWA-Icons aus public/favicon.svg erzeugen
 ```
 

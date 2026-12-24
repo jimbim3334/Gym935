@@ -15,14 +15,24 @@ export type ValidationResult =
   | { ok: true; plan: PlanData; warnings: PlanMessage[] }
   | { ok: false; errors: PlanMessage[]; warnings: PlanMessage[] }
 
+function isJson(text: string) {
+  try {
+    JSON.parse(text)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Removes markdown code fences and BOM that AI chat output usually comes wrapped in. */
 export function cleanJsonText(input: string): string {
   let t = input.replace(/^﻿/, '').trim()
   const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i)
   if (fence) t = fence[1].trim()
+  // Valid as it is: leave quotes inside texts („so“) alone.
+  if (isJson(t)) return t
   // Typographic quotes from chat apps or notes break JSON.
-  t = t.replace(/[“”„]/g, '"')
-  return t
+  return t.replace(/[“”„]/g, '"')
 }
 
 function jsonError(text: string, err: unknown): PlanMessage {

@@ -1,6 +1,6 @@
 # Prompt-Vorlagen für Trainingspläne
 
-> Generiert aus `src/plan/prompt.ts` mit `npm run docs`. Nicht von Hand bearbeiten.
+> Generiert aus `src/plan/prompt.ts` und `src/rehab/prompt.ts` mit `npm run docs`. Nicht von Hand bearbeiten.
 >
 > In der App gibt es denselben Prompt unter **Mehr → KI-Prompt kopieren**. Dort enthält er immer deinen
 > aktuellen Übungskatalog, inklusive selbst angelegter Übungen. Diese Datei enthält nur den Startkatalog.
@@ -9,7 +9,7 @@ So gehst du vor:
 
 1. Passenden Prompt unten kopieren und den Abschnitt **Meine Wünsche** ausfüllen (Ziel, Erfahrung,
    Tage pro Woche, Dauer, Equipment, Einschränkungen, Lieblingsübungen).
-2. In eine beliebige KI einfügen. Für noch strengere Ausgabe zusätzlich `docs/plan-schema.json` anhängen.
+2. In eine beliebige KI einfügen. Für noch strengere Ausgabe bei Strength und Cardio zusätzlich `docs/plan-schema.json` anhängen.
 3. Die JSON-Antwort in der App unter **Plan importieren** einfügen.
 
 ## Strength
@@ -248,8 +248,10 @@ Mindestens eines von "duration_min", "distance_km" oder "intervals" ist Pflicht.
 
 ## Mobility (Reha)
 
+Hast du in der App schon einen Mobility-Plan, setzt sie ihn anstelle des Beispiels ein und die KI ändert nur das Gewünschte.
+
 ````text
-Erstelle mir einen Mobility-Trainingsplan als JSON für meine Trainings-App.
+Erstelle mir einen Mobility-Plan als JSON für meine Trainings-App.
 
 ## Meine Wünsche
 
@@ -257,101 +259,196 @@ Erstelle mir einen Mobility-Trainingsplan als JSON für meine Trainings-App.
 
 ## Wichtig
 
-- Plane die Progression über die Wochen bewusst (Wiederholungen, RIR, Volumen, ggf. Deload) und schreibe jede Woche vollständig aus.
-- Halte dich exakt an das Format unten. Keine zusätzlichen Felder, keine Kommentare im JSON.
-- Einheiten: kg, Sekunden, Minuten, Kilometer.
+- Frag nach, bevor du den Plan schreibst, wenn dir wichtige Angaben zu Beschwerden oder ärztlichen Vorgaben fehlen.
+- "id" ist kurz, klein geschrieben, ohne Leerzeichen und im Plan eindeutig.
+- Halte dich exakt an das Format unten, keine Kommentare im JSON.
 
-## Ausgabeformat (Version 1)
+## Ausgabeformat
 
-Antworte ausschließlich mit einem JSON-Objekt, ohne Erklärtext davor oder danach.
+Der fertige Plan ist genau ein JSON-Objekt, ohne Erklärtext davor oder danach. Es gibt keine Wochen und
+Trainingstage: Die App zeigt jeden Tag dieselbe Routine und passt sie an den täglichen Check-in an.
 
-Oberste Ebene:
-- "format_version": 1
-- "type": "rehab"
-- "name": Planname (max. 80 Zeichen)
-- "goal", "description", "notes", "created_by": optional, Text
-- "duration_weeks": Anzahl Wochen (muss der Länge von "weeks" entsprechen)
-- "days_per_week": Trainingstage pro Woche
-- "weeks": Liste aller Wochen, lückenlos nummeriert ab 1. Jede Woche wird vollständig ausgeschrieben, auch wenn sie der Vorwoche ähnelt.
+Oberste Ebene (Pflicht: version, phase, ampel, miniRoutine, stabiBlock, wiedereinfuehrung):
+- "version": ganze Zahl, bei jeder Änderung um 1 höher
+- "aktualisiert", "start": Datum "JJJJ-MM-TT"
+- "phase": { "nr", "name", "ziel", "programmStart" }. "programmStart" ist ein Montag, ab dort zählt die App Zyklen (1 Zyklus = 1 Woche).
+- "hinweis": Text
+- "ampel": "gruenMaxSchmerz" und "gelbMaxSchmerz" (Schmerz 0–10, darüber ist Rot), dazu Texte in "kriterien" und "konsequenz" für "gruen", "gelb", "rot"
+- "miniRoutine": kurze Routine, mehrmals täglich. "zielProTag" Runden, "bws" = feste erste Übung, "aktivWechsel" = Übungen, die sich Runde für Runde abwechseln
+- "stabiBlock": "proWoche" und "uebungen" mit "id", "name", "saetze" und entweder "wdh" (Text, z. B. "10–12") oder "halten" (z. B. "30 s"), optional "intensitaet" und "cue"
+- "hinweiseNachTagestyp": Texte für "dreh" (Drehtag), "vortag" (Tag davor), "motorrad"
+- "wiedereinfuehrung": Kraftübungen, die schrittweise zurückkommen
+  - "dosierungsLeiter": Stufen, jede genau in der Form "2 × RIR 4"
+  - "minRirOberkoerper": Zahl, darunter geht keine Oberkörperübung
+  - "uebungen": "id", "name", "geplantZyklus" (frühester Zyklus), "status" ("gesperrt" | "aktiv" | "abgeschlossen"), "stufe" (0 = erste Stufe der Leiter), "cues", optional "fruehererGewichtKg"
+  - "spaeter": Namen von Übungen für eine spätere Phase
+- "pausiert": Liste aus "name", "alternative", "hinweis"
+- "technikRegeln": Liste von Texten
+- "phasenwechsel": "naechste", "kriterien" (Liste), "abbruch"
+- "warnzeichen": Liste aus "id" und "text"
+- "zuordnung": verbindet Kraftübungen aus dem Strength-Plan mit der Reha: "uebung" (ID oder Name aus der Übungsliste), "tag", optional "rehabId" (eine "id" aus "wiedereinfuehrung" oder "stabiBlock"), "alternative" (ID oder Name aus der Übungsliste), "cues"
+  - "tag": "neutral" (belastet die Schulter nicht), "stabi", "sicher" (Oberkörper, erlaubt), "wiedereinfuehrung", "pausiert"
 
-Woche: { "week": 1, "label": optional (z. B. "Deload", "Intensität hoch"), "notes": optional, "deload": optional true/false, "days": [...] }
-
-Tag: { "key": stabiler Schlüssel, in jeder Woche gleich (z. B. "upper-a"), "name": Anzeigename (z. B. "Oberkörper A"), "notes": optional, "items": [...] }
-Die Reihenfolge der Tage ist die Trainingsreihenfolge innerhalb der Woche.
-
-Übung (Eintrag in "items"):
-- "exercise": Übungsname. Nutze exakt einen Namen aus der Übungsliste unten, wenn es passt.
-- "exercise_id": optional, die ID aus der Liste (in Klammern), wenn bekannt
-- "superset": optional, gleiches Label (z. B. "A") bei direkt aufeinanderfolgenden Übungen = Supersatz
-- "per_side": optional true, wenn links und rechts getrennt ausgeführt werden
-- "rest_seconds": Pause nach jedem Satz in Sekunden
-- "tempo": optional, z. B. "3-1-1-0"
-- "notes": optional, Technikhinweise
-- "sets": Liste von Satzgruppen
-
-Satzgruppe:
-- "count": Anzahl gleicher Sätze (Standard 1)
-- "type": "warmup" | "working" | "top" | "backoff" (Standard "working")
-- "reps": Zahl (8), Bereich als Text ("6-8") oder "AMRAP"
-- "hold_seconds": Haltezeit statt Wiederholungen (z. B. Plank, Dehnung)
-- "rir": Reps in Reserve, Zahl oder Bereich ("1-2"); "rpe" alternativ oder zusätzlich (RPE ≈ 10 − RIR)
-- "rest_seconds": optional, überschreibt die Pause der Übung für diese Sätze
-- "notes": optional
-- "load": optional, eine der Formen
-  - { "type": "kg", "kg": 80 }  absolutes Gewicht
-  - { "type": "percent_1rm", "percent": 75 }  % vom geschätzten 1RM
-  - { "type": "relative", "change_kg": 2.5 }  bzw. { "type": "relative", "change_percent": -10 }  relativ zur tatsächlich gehobenen Last der Vorwoche
-  - { "type": "percent_top_set", "percent": 85 }  für Back-off-Sätze nach einem Satz mit "type": "top"
-  Ohne "load" schlägt die App das Gewicht anhand der Historie vor. Gib "load" nur an, wenn es für die Periodisierung wichtig ist.
-
-Unterschiedliche Vorgaben pro Satz (z. B. Top-Satz + Back-off) sind mehrere Satzgruppen.
-Aufwärmsätze sind Satzgruppen mit "type": "warmup".
-
-Neue Übungen: Wenn eine Übung nicht in der Liste steht, definiere sie zusätzlich in "exercise_definitions" (oberste Ebene):
-{ "name": "...", "primary_muscles": [...], "secondary_muscles": [...], "equipment": "...", "mechanic": "compound" | "isolation" }
-Muskeln: chest, front_delts, side_delts, rear_delts, lats, upper_back, traps, lower_back, rotator_cuff, biceps, triceps, forearms, abs, obliques, hip_flexors, glutes, quads, hamstrings, adductors, abductors, calves, tibialis, neck
-Equipment: barbell, dumbbell, machine, plate_machine, smith_machine, cable, bodyweight, kettlebell, band, ez_bar, trap_bar, other
-
-## Minimalbeispiel
+## Beispiel (erfunden, nur für den Aufbau)
 
 {
-  "format_version": 1, "type": "rehab", "name": "Beispiel", "duration_weeks": 1, "days_per_week": 1,
-  "weeks": [{ "week": 1, "days": [{ "key": "knee", "name": "Knie", "items": [
-    { "exercise": "Spanish Squat", "sets": [{ "count": 5, "hold_seconds": 45, "rest_seconds": 60 }] },
-    { "exercise": "Step-Down", "per_side": true, "sets": [{ "count": 3, "reps": "8-10", "rir": 3 }] } ] }] }]
+  "version": 1,
+  "aktualisiert": "2026-01-05",
+  "start": "2026-01-05",
+  "phase": {
+    "nr": 1,
+    "name": "Grundlage",
+    "ziel": "Schulter im Alltag ruhig, leichte Übungen wieder aufbauen",
+    "programmStart": "2026-01-05"
+  },
+  "hinweis": "Lieber oft und kurz als selten und lang.",
+  "ampel": {
+    "gruenMaxSchmerz": 2,
+    "gelbMaxSchmerz": 4,
+    "kriterien": {
+      "gruen": "Schmerz 0–2",
+      "gelb": "Schmerz 3–4",
+      "rot": "Schmerz ab 5 oder Stechen"
+    },
+    "konsequenz": {
+      "gruen": "Weiter nach Plan",
+      "gelb": "Stufe halten, nichts steigern",
+      "rot": "Oberkörper heute weglassen"
+    }
+  },
+  "miniRoutine": {
+    "dauer": "2 Min",
+    "zielProTag": 3,
+    "bws": {
+      "name": "BWS-Streckung über der Stuhllehne",
+      "dosierung": "1 × 10",
+      "cues": [
+        "Langsam ausatmen"
+      ]
+    },
+    "aktivWechsel": [
+      {
+        "name": "Wall Slides",
+        "dosierung": "1 × 10"
+      },
+      {
+        "name": "Band Pull-Aparts",
+        "dosierung": "1 × 15"
+      }
+    ],
+    "hinweis": "Über den Tag verteilen"
+  },
+  "stabiBlock": {
+    "dauer": "8 Min",
+    "proWoche": 3,
+    "wann": "Nach dem Training oder abends",
+    "uebungen": [
+      {
+        "id": "aussenrotation-halten",
+        "name": "Außenrotation halten",
+        "saetze": 3,
+        "halten": "30 s",
+        "intensitaet": "leicht"
+      },
+      {
+        "id": "y-raise",
+        "name": "Y-Raise",
+        "saetze": 2,
+        "wdh": "10–12",
+        "cue": "Schulterblatt nach hinten unten"
+      }
+    ]
+  },
+  "hinweiseNachTagestyp": {
+    "dreh": "Nur Mini-Routine",
+    "vortag": "Kein Oberkörper, kein Stabi-Block",
+    "motorrad": "Alle 45 Min kurz lockern"
+  },
+  "wiedereinfuehrung": {
+    "dosierungsLeiter": [
+      "2 × RIR 4",
+      "2 × RIR 3",
+      "3 × RIR 3",
+      "3 × RIR 2"
+    ],
+    "minRirOberkoerper": 2,
+    "startgewicht": "ca. 50 % von früher",
+    "regelFreischaltung": "Pro Woche höchstens eine neue Übung, nur bei Grün.",
+    "regelSteigerung": "Eine Stufe höher, wenn alle Tage seit der letzten Einheit grün waren.",
+    "uebungen": [
+      {
+        "id": "pushdowns",
+        "name": "Trizepsdrücken am Kabel",
+        "geplantZyklus": 2,
+        "status": "gesperrt",
+        "stufe": 0,
+        "cues": [
+          "Ellbogen am Körper"
+        ]
+      },
+      {
+        "id": "seitheben",
+        "name": "Seitheben",
+        "geplantZyklus": 3,
+        "status": "gesperrt",
+        "stufe": 0,
+        "cues": [
+          "Nur bis Schulterhöhe"
+        ]
+      }
+    ],
+    "spaeter": [
+      "Bankdrücken"
+    ]
+  },
+  "pausiert": [
+    {
+      "name": "Dips",
+      "alternative": "Trizepsdrücken am Kabel",
+      "hinweis": "Zu viel Zug nach vorn"
+    }
+  ],
+  "technikRegeln": [
+    "Schmerzfrei bleiben, Bewegung vor Gewicht"
+  ],
+  "phasenwechsel": {
+    "naechste": "Phase 2: Kraftaufbau",
+    "kriterien": [
+      "14 Tage grün"
+    ],
+    "abbruch": "Drei rote Tage in einer Woche"
+  },
+  "warnzeichen": [
+    {
+      "id": "nachtschmerz",
+      "text": "Starker Schmerz in der Nacht"
+    }
+  ],
+  "zuordnung": [
+    {
+      "uebung": "cable-triceps-pushdown",
+      "tag": "wiedereinfuehrung",
+      "rehabId": "pushdowns"
+    },
+    {
+      "uebung": "dumbbell-lateral-raise",
+      "tag": "wiedereinfuehrung",
+      "rehabId": "seitheben"
+    },
+    {
+      "uebung": "dip",
+      "tag": "pausiert",
+      "alternative": "cable-triceps-pushdown"
+    },
+    {
+      "uebung": "leg-press",
+      "tag": "neutral"
+    }
+  ]
 }
 
-## Übungsliste
+## Übungsliste (für "zuordnung")
 
-Bevorzuge diese Namen (ID in Klammern):
-- Clamshell (clamshell)
-- Glute Bridge (glute-bridge)
-- Single-Leg Glute Bridge (single-leg-glute-bridge)
-- Bird Dog (bird-dog)
-- Dead Bug (dead-bug)
-- Side Plank (side-plank)
-- Copenhagen Plank (copenhagen-plank)
-- Pallof Press (pallof-press)
-- McGill Curl-Up (mcgill-curl-up)
-- Terminal Knee Extension (terminal-knee-extension)
-- Spanish Squat (spanish-squat)
-- Wall Sit (wall-sit)
-- Step-Down (step-down)
-- Tibialis Raise (tibialis-raise)
-- Single-Leg Calf Raise (single-leg-calf-raise)
-- Monster Walk (monster-walk)
-- Band External Rotation (band-external-rotation)
-- Band Pull-Apart (band-pull-apart)
-- Wall Slide (wall-slide)
-- Dead Hang (dead-hang)
-- Chin Tuck (chin-tuck)
-- Sleeper Stretch (sleeper-stretch)
-- Cat-Cow (cat-cow)
-- Thoracic Rotation (thoracic-rotation)
-- World's Greatest Stretch (world-s-greatest-stretch)
-- Couch Stretch (couch-stretch)
-- 90/90 Hip Switch (90-90-hip-switch)
-- Ankle Dorsiflexion Mobilization (ankle-dorsiflexion-mobilization)
 - Barbell Bench Press (barbell-bench-press)
 - Incline Barbell Bench Press (incline-barbell-bench-press)
 - Close Grip Bench Press (close-grip-bench-press)

@@ -12,10 +12,11 @@ type Parsed = Extract<RehabParseResult, { ok: true }>
  * Paste or pick a file. Accepts the seed / an export ({ plan, logs, anpassungslog }) or a bare plan.
  * A plan shows what changes before it is stored as a new version.
  */
-export function RehabImport({ current, onDone }: { current: RehabPlanData | null; onDone?: () => void }) {
-  const [text, setText] = useState('')
-  const [errors, setErrors] = useState<PlanMessage[]>([])
-  const [parsed, setParsed] = useState<Parsed | null>(null)
+export function RehabImport({ current, initialText = '', onDone }: { current: RehabPlanData | null; initialText?: string; onDone?: () => void }) {
+  const [initial] = useState(() => (initialText ? parseRehabJson(initialText) : null))
+  const [text, setText] = useState(initialText)
+  const [errors, setErrors] = useState<PlanMessage[]>(initial && !initial.ok ? initial.errors : [])
+  const [parsed, setParsed] = useState<Parsed | null>(initial?.ok ? initial : null)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<string | null>(null)
 

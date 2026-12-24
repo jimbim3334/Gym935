@@ -57,13 +57,13 @@ describe('import + db', () => {
   })
 
   it('queues every write for sync', async () => {
-    await importExample('rehab')
+    await importExample('strength')
     const queued = await db.sync_queue.toArray()
     expect(queued.some((q) => q.table === 'plans')).toBe(true)
   })
 
   it('round-trips a backup with last-write-wins', async () => {
-    const plan = await importExample('rehab')
+    const plan = await importExample('strength')
     const backup = await exportBackup(db)
     const other = new TrainingDB(`test-${Math.random()}`)
     const res = await importBackup(other, JSON.parse(JSON.stringify(backup)))

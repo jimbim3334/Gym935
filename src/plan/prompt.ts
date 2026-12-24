@@ -71,7 +71,10 @@ Cardio-Einheit (Eintrag in "items"):
 - "notes": optional
 Mindestens eines von "duration_min", "distance_km" oder "intervals" ist Pflicht.`
 
-const EXAMPLES: Record<PlanType, string> = {
+/** Weekly plans. Mobility has its own format and prompt, see src/rehab/prompt.ts. */
+export type WeeklyPlanType = Exclude<PlanType, 'rehab'>
+
+const EXAMPLES: Record<WeeklyPlanType, string> = {
   strength: `{
   "format_version": 1, "type": "strength", "name": "Beispiel", "duration_weeks": 1, "days_per_week": 1,
   "weeks": [{ "week": 1, "days": [{ "key": "upper", "name": "Oberkörper", "items": [
@@ -81,12 +84,6 @@ const EXAMPLES: Record<PlanType, string> = {
       { "type": "backoff", "count": 2, "reps": "8-10", "rir": 2, "load": { "type": "percent_top_set", "percent": 85 } } ] },
     { "exercise": "Dumbbell Lateral Raise", "superset": "A", "rest_seconds": 60, "sets": [{ "count": 3, "reps": "12-15", "rir": 1 }] },
     { "exercise": "Cable Triceps Pushdown", "superset": "A", "rest_seconds": 90, "sets": [{ "count": 3, "reps": "10-15", "rir": 1 }] } ] }] }]
-}`,
-  rehab: `{
-  "format_version": 1, "type": "rehab", "name": "Beispiel", "duration_weeks": 1, "days_per_week": 1,
-  "weeks": [{ "week": 1, "days": [{ "key": "knee", "name": "Knie", "items": [
-    { "exercise": "Spanish Squat", "sets": [{ "count": 5, "hold_seconds": 45, "rest_seconds": 60 }] },
-    { "exercise": "Step-Down", "per_side": true, "sets": [{ "count": 3, "reps": "8-10", "rir": 3 }] } ] }] }]
 }`,
   cardio: `{
   "format_version": 1, "type": "cardio", "name": "Beispiel", "duration_weeks": 1, "days_per_week": 2,
@@ -106,7 +103,7 @@ export interface PromptExercise {
  * Self-contained prompt that makes any AI answer with a plan in our format.
  * `exercises` is the current catalog so the AI uses names that resolve without questions.
  */
-export function buildPlanPrompt(type: PlanType, exercises: PromptExercise[], wishes = '[Hier deine Wünsche eintragen]') {
+export function buildPlanPrompt(type: WeeklyPlanType, exercises: PromptExercise[], wishes = '[Hier deine Wünsche eintragen]') {
   const items = type === 'cardio' ? CARDIO_ITEMS : EXERCISE_ITEMS
   const catalog =
     type === 'cardio'

@@ -9,8 +9,8 @@ erzeugen kann und du es als Mensch noch lesen kannst.
 
 ## Grundprinzipien
 
-1. **Ein Plan hat einen Typ:** `strength` (Kraft), `cardio` oder `rehab` (Reha/Mobility). In der App hat jeder
-   Typ seinen eigenen Tab und seinen eigenen aktiven Plan.
+1. **Ein Plan hat einen Typ:** `strength` (Kraft) oder `cardio`. In der App hat jeder Typ seinen eigenen Tab und
+   seinen eigenen aktiven Plan. Mobility hat einen eigenen Tab und ein [eigenes Format](#mobility-reha) ohne Wochen.
 2. **Alles ist ausgeschrieben:** Wochen → Tage → Einträge → Satzgruppen. Jede Woche steht vollständig im Plan,
    auch wenn sie der Vorwoche ähnelt. So bleibt die wochenweise Periodisierung explizit.
 3. **Plan und Historie sind getrennt:** Ein Import legt eine neue Planversion an. Bereits geloggte Einheiten
@@ -22,12 +22,12 @@ erzeugen kann und du es als Mensch noch lesen kannst.
 | Feld | Pflicht | Bedeutung |
 |---|---|---|
 | `format_version` | ja | Immer `1` |
-| `type` | ja | `"strength"`, `"cardio"` oder `"rehab"` |
+| `type` | ja | `"strength"` oder `"cardio"`. `"rehab"` gab es früher als Wochenplan, der Import lehnt ihn ab |
 | `name` | ja | Planname, max. 80 Zeichen. Gleicher Name und Typ beim erneuten Import ergeben die nächste Version |
 | `duration_weeks` | ja | Anzahl Wochen, muss der Länge von `weeks` entsprechen |
 | `days_per_week` | ja | Trainingstage pro Woche (1–7) |
 | `goal`, `description`, `notes`, `created_by` | nein | Freitext |
-| `exercise_definitions` | nein | Nur `strength`/`rehab`: Übungen, die noch nicht im Katalog stehen (siehe unten) |
+| `exercise_definitions` | nein | Nur `strength`: Übungen, die noch nicht im Katalog stehen (siehe unten) |
 | `weeks` | ja | Liste der Wochen |
 
 ## Woche
@@ -51,7 +51,7 @@ erzeugen kann und du es als Mensch noch lesen kannst.
 - Die Reihenfolge in `days` ist die Trainingsreihenfolge. Die App schlägt immer den nächsten offenen Tag
   der aktuellen Woche vor. An feste Wochentage ist ein Tag nicht gebunden.
 
-## Übung (`strength` und `rehab`)
+## Übung (`strength`)
 
 ```json
 {
@@ -152,15 +152,17 @@ keine Historie, zeigt die App nur die Vorgabe an.
   (z. B. nur `distance_km`) laufen offen, bis du „Weiter“ tippst. Dauer, Distanz, Ø Puls und RPE trägst du am
   Ende als Ergebnis ein
 
-## Reha / Mobility (`rehab`)
+## Mobility (Reha)
 
-Gleiches Format wie Kraft. Typisch sind:
+Eigenes Format ohne Wochen und Tage: Die App zeigt jeden Tag dieselbe Routine und passt sie an den Check-in an.
+Alle Felder stehen im Mobility-Prompt in [`PLAN_PROMPT.md`](PLAN_PROMPT.md), ein erfundenes Beispiel in
+[`examples/rehab.json`](examples/rehab.json), geprüft wird mit `src/rehab/schema.ts`.
 
-- `per_side: true` für links und rechts getrennt
-- `hold_seconds` für isometrische Übungen und Dehnungen
-- `notes` an der Satzgruppe für die Bandstärke
-
-Die Schmerz- bzw. Gefühlsskala (0–10) gehört nicht zum Plan. Du loggst sie pro Einheit in der App.
+- Import im Mobility-Tab unter „Plan“ oder über **Mehr → Plan importieren**. Die App erkennt das Format selbst
+  und zeigt vor dem Speichern, was sich zum aktuellen Plan ändert.
+- Der Import übernimmt auch `status` und `stufe` der Wiedereinführung. Als Ausgangspunkt deshalb immer den
+  aktuellen Plan nehmen: per „Export für Claude“ (mit Check-ins) oder „KI-Prompt kopieren“ (nur der Plan).
+- `id`-Werte beim Ändern beibehalten, damit bisherige Check-ins und die Leiter dazu passen.
 
 ## Übungsabgleich beim Import
 
