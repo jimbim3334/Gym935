@@ -88,6 +88,12 @@ export function diffPlans(before: RehabPlanData | null, after: RehabPlanData): P
       }
       for (const o of wb.uebungen) if (!wa.uebungen.some((u) => u.id === o.id)) changes.push({ bereich, text: `entfernt: ${o.name}` })
       if (!same(wb.spaeter, wa.spaeter)) changes.push({ bereich, text: `Später: ${wa.spaeter.join(', ') || '–'}` })
+    } else if (key === 'miniRoutine') {
+      const { uebungen: ub, ...restB } = before.miniRoutine
+      const { uebungen: ua, ...restA } = after.miniRoutine
+      changes.push(...listDiff(bereich, ub ?? [], ua ?? [], (u) => u.id, (u) => u.name))
+      if (!same(restB, restA)) changes.push({ bereich, text: 'Angaben geändert' })
+      else if (!changes.some((c) => c.bereich === bereich)) changes.push({ bereich, text: 'Reihenfolge der Übungen geändert' })
     } else if (key === 'stabiBlock') {
       changes.push(...listDiff(bereich, before.stabiBlock.uebungen, after.stabiBlock.uebungen, (u) => u.id, (u) => u.name))
       if (!changes.some((c) => c.bereich === bereich)) changes.push({ bereich, text: 'Angaben geändert' })

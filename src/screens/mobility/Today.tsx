@@ -1,12 +1,14 @@
 import { Link } from 'wouter'
 import { db } from '../../db/db.ts'
 import type { RehabPlan } from '../../db/types.ts'
+import type { Ampel, RehabPlanData } from '../../rehab/schema.ts'
 import { patchLog } from '../../rehab/store.ts'
 import {
   cycleOf,
   describeStabi,
   greenStreak,
   isRestrictedDay,
+  miniUebungen,
   nextAktivWechsel,
   stabiDaysThisWeek,
   stabiSets,
@@ -29,7 +31,6 @@ export function TodayView({ data, plan: row, today }: { data: RehabData; plan: R
   const restricted = isRestrictedDay(log?.tagestyp)
   const mini = log?.mini ?? 0
   const ziel = plan.miniRoutine.zielProTag
-  const aktiv = nextAktivWechsel(plan, data.logs)
   const streak = greenStreak(data.logs, today)
   const stabiWeek = stabiDaysThisWeek(data.logs, today)
   const ladder = plan.wiedereinfuehrung.uebungen.map((u) => ({ u, state: data.ladder.find((l) => l.id === u.id) }))
@@ -122,32 +123,7 @@ export function TodayView({ data, plan: row, today }: { data: RehabData; plan: R
           </button>
         </div>
         <div className="mt-4 space-y-3 border-t border-line pt-4">
-          <div>
-            <div className="font-bold">
-              1. {plan.miniRoutine.bws.name}
-              {plan.miniRoutine.bws.dosierung && <span className="font-semibold text-muted"> · {plan.miniRoutine.bws.dosierung}</span>}
-            </div>
-            {plan.miniRoutine.bws.cues.length > 0 && (
-              <ul className="mt-1 space-y-0.5 text-sm font-medium text-muted">
-                {plan.miniRoutine.bws.cues.map((c) => (
-                  <li key={c}>· {c}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-          {aktiv && (
-            <div>
-              <div className="font-bold">
-                2. {aktiv.name}
-                {aktiv.dosierung && <span className="font-semibold text-muted"> · {aktiv.dosierung}</span>}
-              </div>
-              {plan.miniRoutine.aktivWechsel.length > 1 && (
-                <div className="mt-0.5 text-sm font-medium text-muted">
-                  Im Wechsel mit {plan.miniRoutine.aktivWechsel.filter((a) => a !== aktiv).map((a) => a.name).join(', ')}
-                </div>
-              )}
-            </div>
-          )}
+          <MiniRoutineItems plan={plan} ampel={ampel} logs={data.logs} />
           {plan.miniRoutine.hinweis && <p className="text-sm font-medium text-muted">{plan.miniRoutine.hinweis}</p>}
         </div>
       </Card>
@@ -218,6 +194,76 @@ export function TodayView({ data, plan: row, today }: { data: RehabData; plan: R
         )}
       </Card>
     </>
+  )
+}
+
+function MiniRoutineItems({ plan, ampel, logs }: { plan: RehabPlanData; ampel: Ampel | null; logs: RehabData['logs'] }) {
+  const { bws, aktivWechsel } = plan.miniRoutine
+  const uebungen = miniUebungen(plan, ampel)
+
+  if (uebungen) {
+    return (
+      <>
+        {ampel === 'rot' && (
+          <p className="text-sm font-semibold text-muted">
+            {uebungen.length ? 'Rot: nur Übungen, die auch an roten Tagen gehen.' : 'Rot: heute keine Übung aus der Mini-Routine.'}
+          </p>
+        )}
+        {uebungen.length > 0 && (
+          <ol className="space-y-4">
+            {uebungen.map((u, i) => (
+              <li key={u.id}>
+                <div className="font-bold">
+                  {i + 1}. {u.name}
+                </div>
+                {u.dosierung && <div className="text-[15px] font-semibold text-muted">{u.dosierung}</div>}
+                <Cues cues={u.cues} />
+              </li>
+            ))}
+          </ol>
+        )}
+      </>
+    )
+  }
+
+  const aktiv = nextAktivWechsel(plan, logs)
+  return (
+    <>
+      {bws && (
+        <div>
+          <div className="font-bold">
+            1. {bws.name}
+            {bws.dosierung && <span className="font-semibold text-muted"> · {bws.dosierung}</span>}
+          </div>
+          <Cues cues={bws.cues} />
+        </div>
+      )}
+      {aktiv && (
+        <div>
+          <div className="font-bold">
+            2. {aktiv.name}
+            {aktiv.dosierung && <span className="font-semibold text-muted"> · {aktiv.dosierung}</span>}
+          </div>
+          {aktivWechsel.length > 1 && (
+            <div className="mt-0.5 text-sm font-medium text-muted">
+              Im Wechsel mit {aktivWechsel.filter((a) => a !== aktiv).map((a) => a.name).join(', ')}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  )
+}
+
+/** Plans stored before a field existed are not re-validated, so cues can be missing. */
+function Cues({ cues }: { cues: string[] | undefined }) {
+  if (!cues?.length) return null
+  return (
+    <ul className="mt-1 space-y-0.5 text-sm font-medium text-muted">
+      {cues.map((c) => (
+        <li key={c}>· {c}</li>
+      ))}
+    </ul>
   )
 }
 

@@ -74,7 +74,11 @@ Oberste Ebene (Pflicht: version, phase, ampel, miniRoutine, stabiBlock, wiederei
 - "phase": { "nr", "name", "ziel", "programmStart" }. "programmStart" ist ein Montag, ab dort zählt die App Zyklen (1 Zyklus = 1 Woche).
 - "hinweis": Text
 - "ampel": "gruenMaxSchmerz" und "gelbMaxSchmerz" (Schmerz 0–10, darüber ist Rot), dazu Texte in "kriterien" und "konsequenz" für "gruen", "gelb", "rot"
-- "miniRoutine": kurze Routine, mehrmals täglich. "zielProTag" Runden, "bws" = feste erste Übung, "aktivWechsel" = Übungen, die sich Runde für Runde abwechseln
+- "miniRoutine": kurze Routine für jeden Tag. "dauer" (Text), "zielProTag" (Runden pro Tag), "hinweis" (Text) und dazu die Übungen in einer von zwei Formen:
+  - "uebungen": beliebig viele feste Übungen, die App zeigt jede als eigenen Punkt. Liste aus "id", "name", "dosierung" (Text, z. B. "2 × 30 s pro Seite"), "cues" (Liste von Texten) und "beiRot" (true = auch an roten Tagen, false = an roten Tagen ausgeblendet). Pro Übung ein Eintrag, nie mehrere Übungen in einem "name".
+    Beispiel: { "id": "wall-slides", "name": "Wall Slides", "dosierung": "1 × 10", "cues": ["Rippen unten lassen"], "beiRot": false }
+  - ohne "uebungen": "bws" = feste erste Übung ("name", "dosierung", "cues"), "aktivWechsel" = Liste aus "name" und "dosierung", davon ist jede Runde eine andere dran
+  Ist "uebungen" vorhanden und nicht leer, zeigt die App "bws" und "aktivWechsel" nicht an. "bws" ist nur ohne "uebungen" Pflicht.
 - "stabiBlock": "proWoche" und "uebungen" mit "id", "name", "saetze" und entweder "wdh" (Text, z. B. "10–12") oder "halten" (z. B. "30 s"), optional "intensitaet" und "cue"
 - "hinweiseNachTagestyp": Texte für "dreh" (Drehtag), "vortag" (Tag davor), "motorrad"
 - "wiedereinfuehrung": Kraftübungen, die schrittweise zurückkommen

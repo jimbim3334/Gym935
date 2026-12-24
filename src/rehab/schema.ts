@@ -26,6 +26,36 @@ const stabiUebung = z.looseObject({
   cue: optText,
 })
 
+const miniUebung = z.looseObject({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  dosierung: optText,
+  cues: z.array(text).default([]),
+  /** Also shown on red days. Left out = not shown on red, the careful choice. */
+  beiRot: z.boolean().default(false),
+})
+
+const miniRoutine = z
+  .looseObject({
+    dauer: text.optional(),
+    zielProTag: z.number().int().min(1),
+    /** Fixed exercises, each shown on its own. Replaces bws and aktivWechsel when not empty. */
+    uebungen: z.array(miniUebung).optional(),
+    bws: z.looseObject({ name: text, dosierung: text.optional(), cues: z.array(text).default([]) }).optional(),
+    aktivWechsel: z.array(z.looseObject({ name: text, dosierung: text.optional() })).default([]),
+    hinweis: text.optional(),
+  })
+  .superRefine((m, ctx) => {
+    if (!m.uebungen?.length && !m.bws) {
+      ctx.addIssue({ code: 'custom', path: ['bws'], message: 'Fehlt. Ohne „uebungen“ braucht die Mini-Routine „bws“.' })
+    }
+    const seen = new Set<string>()
+    m.uebungen?.forEach((u, i) => {
+      if (seen.has(u.id)) ctx.addIssue({ code: 'custom', path: ['uebungen', i, 'id'], message: `Die id „${u.id}“ kommt doppelt vor.` })
+      seen.add(u.id)
+    })
+  })
+
 const leiterUebung = z.looseObject({
   id: z.string().min(1),
   name: text,
@@ -65,13 +95,7 @@ export const rehabPlanSchema = z.looseObject({
     kriterien: z.looseObject({ gruen: text, gelb: text, rot: text }).partial().optional(),
     konsequenz: z.looseObject({ gruen: text, gelb: text, rot: text }).partial().optional(),
   }),
-  miniRoutine: z.looseObject({
-    dauer: text.optional(),
-    zielProTag: z.number().int().min(1),
-    bws: z.looseObject({ name: text, dosierung: text.optional(), cues: z.array(text).default([]) }),
-    aktivWechsel: z.array(z.looseObject({ name: text, dosierung: text.optional() })).default([]),
-    hinweis: text.optional(),
-  }),
+  miniRoutine,
   stabiBlock: z.looseObject({
     dauer: text.optional(),
     proWoche: z.number().int().optional(),
@@ -102,6 +126,7 @@ export const rehabPlanSchema = z.looseObject({
 
 export type RehabPlanData = z.output<typeof rehabPlanSchema>
 export type LadderExercise = RehabPlanData['wiedereinfuehrung']['uebungen'][number]
+export type MiniExercise = NonNullable<RehabPlanData['miniRoutine']['uebungen']>[number]
 export type StabiExercise = RehabPlanData['stabiBlock']['uebungen'][number]
 export type ZuordnungEntry = RehabPlanData['zuordnung'][number]
 

@@ -6,6 +6,8 @@ import { TrainingDB } from '../db/db.ts'
 import { putRows, softDelete } from '../db/mutate.ts'
 import { ensureSeed } from '../db/seed.ts'
 import type { Plan, Session } from '../db/types.ts'
+import { rehabPlanSchema } from '../rehab/schema.ts'
+import { getActiveRehabPlan, importRehabPlan } from '../rehab/store.ts'
 import { AccountMismatchError, getLink, linkAccount, syncOnce, type PulledRow, type PushRow, type Remote } from './engine.ts'
 
 const ME = '00000000-0000-0000-0000-000000000001'
@@ -72,6 +74,17 @@ describe('sync', () => {
     expect(await sync(b)).toEqual({ pulled: 1, pushed: 0 })
     expect((await b.sessions.get('s1'))?.day_name).toBe('s1')
     expect(await b.sync_queue.count()).toBe(0)
+  })
+
+  it('carries the exercise list of the mini routine to the other device', async () => {
+    const base = JSON.parse(readFileSync(new URL('../rehab/fixtures/rehab-plan.json', import.meta.url), 'utf8'))
+    base.miniRoutine.uebungen = [{ id: 'eins', name: 'Übung 1', dosierung: '1 × 10', cues: ['Cue'], beiRot: true }]
+    const mobility = rehabPlanSchema.parse(base)
+    const [a, b] = [await device(), await device()]
+    await importRehabPlan(a, mobility, { source: 'import' })
+    await sync(a)
+    await sync(b)
+    expect((await getActiveRehabPlan(b))?.plan).toEqual(mobility)
   })
 
   it('carries edits and deletions both ways', async () => {

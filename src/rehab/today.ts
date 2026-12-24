@@ -1,4 +1,4 @@
-import type { Ampel, RehabLogData, RehabPlanData, StabiExercise, Tagestyp } from './schema.ts'
+import type { Ampel, MiniExercise, RehabLogData, RehabPlanData, StabiExercise, Tagestyp } from './schema.ts'
 
 type LogLike = Pick<RehabLogData, 'datum' | 'ampel' | 'mini' | 'stabi' | 'tagestyp'>
 
@@ -61,6 +61,16 @@ export function describeStabi(ex: StabiExercise, sets: number) {
   const amount = ex.wdh ? `${sets} × ${ex.wdh}` : ex.halten ? `${sets} × ${ex.halten}` : `${sets} Sätze`
   const extra = [ex.wdh && ex.halten ? `halten ${ex.halten}` : null, ex.intensitaet || null].filter(Boolean)
   return [amount, ...extra].join(' · ')
+}
+
+/**
+ * The mini routine's own exercise list for today, or null when the plan has none and
+ * bws/aktivWechsel apply. On red days only exercises marked for them are left.
+ */
+export function miniUebungen(plan: Pick<RehabPlanData, 'miniRoutine'>, ampel: Ampel | null | undefined): MiniExercise[] | null {
+  const list = plan.miniRoutine.uebungen
+  if (!list?.length) return null
+  return ampel === 'rot' ? list.filter((u) => u.beiRot === true) : list
 }
 
 /**

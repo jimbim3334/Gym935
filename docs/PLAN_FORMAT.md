@@ -164,6 +164,34 @@ Alle Felder stehen im Mobility-Prompt in [`PLAN_PROMPT.md`](PLAN_PROMPT.md), ein
   aktuellen Plan nehmen: per „Export für Claude“ (mit Check-ins) oder „KI-Prompt kopieren“ (nur der Plan).
 - `id`-Werte beim Ändern beibehalten, damit bisherige Check-ins und die Leiter dazu passen.
 
+### Mini-Routine
+
+Mit `uebungen` zeigt die App beliebig viele feste Übungen, jede als eigenen nummerierten Punkt:
+
+```json
+"miniRoutine": {
+  "dauer": "5 Min",
+  "zielProTag": 1,
+  "uebungen": [
+    { "id": "wall-slides", "name": "Wall Slides", "dosierung": "1 × 10", "cues": ["Rippen unten lassen"], "beiRot": false },
+    { "id": "pendeln", "name": "Arm auspendeln", "dosierung": "1 × 30 s", "cues": [], "beiRot": true }
+  ]
+}
+```
+
+| Feld in `uebungen` | Pflicht | Bedeutung |
+|---|---|---|
+| `id` | ja | Eindeutig innerhalb der Liste |
+| `name` | ja | Übungsname |
+| `dosierung` | nein | Text, steht in einer eigenen Zeile unter dem Namen |
+| `cues` | nein | Liste von Texten, als Stichpunkte |
+| `beiRot` | nein | `true` = auch an roten Tagen anzeigen. Ohne Angabe gilt `false` |
+
+- Ist `uebungen` vorhanden und nicht leer, zeigt die App `bws` und `aktivWechsel` nicht an.
+- Fehlt `uebungen` oder ist die Liste leer, gelten `bws` (feste erste Übung, dann Pflicht) und `aktivWechsel` (jede Runde eine andere).
+- Bei rotem Check-in am selben Tag bleiben nur Übungen mit `"beiRot": true`.
+- `zielProTag` und der Zähler sind davon unabhängig: +1 zählt eine ganze Runde.
+
 ## Übungsabgleich beim Import
 
 Beim Import wird jede Übung in dieser Reihenfolge aufgelöst:
